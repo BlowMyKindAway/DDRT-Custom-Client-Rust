@@ -1,0 +1,181 @@
+name: DDRT Windows Release (x64, arm64)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Target release tag (leave empty to use v<version> from app/Cargo.toml)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ddrt-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_NET_RETRY: 5
+  CARGO_BUILD_JOBS: 4
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  preflight:
+    name: Resolve release tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      zed: ${{ steps.meta.outputs.zed }}
+      rust: ${{ steps.meta.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' app/Cargo.toml | head -n 1)
+          INPUT_TAG="${{ inputs.tag }}"
+          TAG="${INPUT_TAG:-v$VERSION}"
+          ZED=$(sed -n 's/^_zedcommit=//p' packaging/arch/PKGBUILD)
+          RUST=$(sed -n 's/^channel = "\([0-9.]*\)-.*/\1/p' rust-toolchain.toml)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "zed=$ZED" >> "$GITHUB_OUTPUT"
+          echo "rust=$RUST" >> "$GITHUB_OUTPUT"
+          echo "Target release tag: $TAG (version $VERSION)"
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    needs: preflight
+    runs-on: windows-2022
+    timeout-minutes: 180
+    continue-on-error: ${{ matrix.arch == 'arm64' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            target: x86_64-pc-windows-msvc
+          - arch: arm64
+            target: aarch64-pc-windows-msvc
+    env:
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+      NASM_VERSION: '3.01'
+      NASM_SHA256: e0ba5157007abc7b1a65118a96657a961ddf55f7e3f632ee035366dfce039ca4
+      OPENH264_NO_ASM: '1'
+      RUSTUP_TOOLCHAIN: ${{ needs.preflight.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/checkout@v4
+        with:
+          repository: zed-industries/zed
+          ref: ${{ needs.preflight.outputs.zed }}
+          path: vendor/zed
+
+      - name: Apply gpui patch
+        shell: bash
+        run: git -C vendor/zed apply ../../patches/gpui.patch
+
+      - name: Install NASM
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $name = "nasm-${env:NASM_VERSION}"
+          $zip = "${env:RUNNER_TEMP}\nasm.zip"
+          curl.exe --fail --silent --show-error --location --retry 5 --retry-all-errors --output $zip `
+            "https://www.nasm.us/pub/nasm/releasebuilds/${env:NASM_VERSION}/win64/$name-win64.zip"
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+          if ($hash -ne $env:NASM_SHA256) { throw "nasm.zip hash mismatch: $hash" }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          "${env:RUNNER_TEMP}\$name" >> $env:GITHUB_PATH
+
+      - name: Install Rust & fetch crates
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
+          rustup target add ${{ matrix.target }}
+          cargo fetch --locked --target ${{ matrix.target }}
+
+      - name: Set dist dir
+        shell: bash
+        run: |
+          echo "GRAVECORD_NIGHTLY_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
+          echo "GRAVECORD_DIST_DIR=$RUNNER_TEMP/dist" >> "$GITHUB_ENV"
+
+      - name: Build & package (x64)
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo run --locked -p xtask -- package --portable-zip --unsigned
+
+      - name: Build binary (arm64)
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo build --release --locked --target ${{ matrix.target }} -p gravecord
+
+      - name: Collect packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p packages
+          if [ "${{ matrix.arch }}" = "x64" ]; then
+            cp "$GRAVECORD_DIST_DIR/gravecord-setup.exe" packages/ddrt-win-x64-setup.exe
+            cp "$GRAVECORD_DIST_DIR/gravecord-portable.zip" packages/ddrt-win-x64-portable.zip
+          else
+            cp "target/${{ matrix.target }}/release/gravecord.exe" packages/ddrt-win-arm64.exe
+          fi
+          cd packages
+          sha256sum * > "SHA256SUMS-win-${{ matrix.arch }}.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ddrt-windows-${{ matrix.arch }}
+          path: packages/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    name: Upload Windows assets to release
+    needs: [preflight, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ddrt-windows-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Ensure release exists and replace assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "DDRT $VERSION" --notes "Automated DDRT build from commit $GITHUB_SHA"
+          fi
+          gh release upload "$TAG" release-assets/* --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size) bytes \(.updatedAt)"'

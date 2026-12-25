@@ -1,0 +1,158 @@
+name: DDRT Linux Release (x64, arm64)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Target release tag (leave empty to use v<version> from app/Cargo.toml)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ddrt-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_NET_RETRY: 5
+  CARGO_BUILD_JOBS: 4
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  preflight:
+    name: Resolve release tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      zed: ${{ steps.meta.outputs.zed }}
+      rust: ${{ steps.meta.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' app/Cargo.toml | head -n 1)
+          INPUT_TAG="${{ inputs.tag }}"
+          TAG="${INPUT_TAG:-v$VERSION}"
+          ZED=$(sed -n 's/^_zedcommit=//p' packaging/arch/PKGBUILD)
+          RUST=$(sed -n 's/^channel = "\([0-9.]*\)-.*/\1/p' rust-toolchain.toml)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "zed=$ZED" >> "$GITHUB_OUTPUT"
+          echo "rust=$RUST" >> "$GITHUB_OUTPUT"
+
+  linux:
+    name: Linux ${{ matrix.arch }}
+    needs: preflight
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    continue-on-error: ${{ matrix.arch == 'arm64' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+    env:
+      GRAVECORD_APPIMAGE_CONTAINER: docker
+      RUSTUP_TOOLCHAIN: ${{ needs.preflight.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/checkout@v4
+        with:
+          repository: zed-industries/zed
+          ref: ${{ needs.preflight.outputs.zed }}
+          path: vendor/zed
+
+      - name: Apply gpui patch
+        run: git -C vendor/zed apply ../../patches/gpui.patch
+
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential clang libclang-dev cmake nasm pkg-config \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev libvulkan-dev \
+            libasound2-dev libdbus-1-dev libfontconfig-dev libfreetype-dev libssl-dev libzstd-dev libglib2.0-dev \
+            libspeechd-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libpulse-dev
+
+      - name: Install Rust & fetch crates
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          cargo fetch --locked --target "${{ matrix.target }}"
+
+      - name: Build & package
+        run: |
+          echo "GRAVECORD_NIGHTLY_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
+          echo "GRAVECORD_DIST_DIR=$RUNNER_TEMP/dist" >> "$GITHUB_ENV"
+          export GRAVECORD_DIST_DIR="$RUNNER_TEMP/dist"
+          if [ "${{ matrix.arch }}" = "x64" ]; then
+            cargo run --locked -p xtask -- package-linux --appimage --unsigned
+          else
+            cargo build --release --locked --target "${{ matrix.target }}" -p gravecord
+          fi
+
+      - name: Collect packages
+        run: |
+          set -euo pipefail
+          mkdir -p packages
+          if [ "${{ matrix.arch }}" = "x64" ]; then
+            dist="$GRAVECORD_DIST_DIR/linux"
+            cp "$dist"/gravecord-*.tar.gz packages/ || true
+            cp "$dist"/gravecord-*.AppImage packages/ || true
+            cp "$dist"/gravecord-*.AppImage.zsync packages/ || true
+          else
+            cp "target/${{ matrix.target }}/release/gravecord" "packages/ddrt-linux-arm64"
+          fi
+          cd packages
+          sha256sum * > "SHA256SUMS-linux-${{ matrix.arch }}.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ddrt-linux-${{ matrix.arch }}
+          path: packages/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    name: Upload Linux assets to release
+    needs: [preflight, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ddrt-linux-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Ensure release exists and replace assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "DDRT $VERSION" --notes "Automated DDRT build from commit $GITHUB_SHA"
+          fi
+          gh release upload "$TAG" release-assets/* --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size) bytes \(.updatedAt)"'
