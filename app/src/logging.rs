@@ -378,7 +378,7 @@ pub fn start_file(folder: &Path) -> Option<PathBuf> {
 /// Addresses in it have no queries (`dc_http::redact`) and tokens are never logged. Lines can still name user ids
 /// and the paths of requests (a channel or message id), so read a file before posting it publicly.
 pub fn start_tester_file(folder: &Path) -> Option<PathBuf> {
-    let (file, path) = new_file(folder, "gravecord")?;
+    let (file, path) = new_file(folder, "ddrt")?;
     let mut sinks = SINKS.lock().ok()?;
     sinks.tester = Some(TesterSink {
         folder: folder.to_owned(),

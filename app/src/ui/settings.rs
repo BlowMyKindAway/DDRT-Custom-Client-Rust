@@ -115,10 +115,11 @@ pub(super) enum Page {
     /// Not in the pinned client for an account that is not a developer: the Experiments plugin's page
     /// (`plugin_hooks/experiments.rs`).
     Experiments,
-    /// The Gravecord group (`tester.rs`, `mods.rs`, `themes.rs`): not in the pinned client.
+    /// The DDRT Settings group (`tester.rs`, `mods.rs`, `themes.rs`, `backup_page`).
     Gravecord,
     Plugins,
     Themes,
+    BackupRestore,
 }
 
 /// Every page that is drawn from the generated rows.
@@ -156,6 +157,7 @@ impl Entry {
     const fn nav_id(&self) -> &'static str {
         match self.page {
             Page::Themes => "themes",
+            Page::BackupRestore => "backup-restore",
             _ => self.icon,
         }
     }
@@ -255,15 +257,14 @@ const SECTIONS: &[(Option<&str>, &[Entry])] = &[
     ),
 ];
 
-/// The Gravecord group: Gravecord (`tester.rs`), Plugins (`mods.rs`) and Themes (`themes.rs`), which the pinned
-/// client does not have. It goes after the official groups and before Developer and Log Out, so the official entries
-/// keep their places; its labels are not official messages, so it stays out of `SECTIONS`.
+/// The DDRT Settings group matching Vencord Settings layout: DDRT, Plugins, Themes, and Backup & Restore.
 const GRAVECORD_SECTION: (Option<&str>, &[Entry]) = (
-    Some("DDRT"),
+    Some("DDRT Settings"),
     &[
         entry(Page::Gravecord, "DDRT", "gravecord"),
         entry(Page::Plugins, "Plugins", "plugins"),
         entry(Page::Themes, "Themes", "appearance"),
+        entry(Page::BackupRestore, "Backup & Restore", "developer"),
     ],
 );
 
@@ -274,13 +275,16 @@ const STAFF_SECTION: (Option<&str>, &[Entry]) = (
     &[entry(Page::Experiments, "Experiments", "experiments")],
 );
 
-/// The sidebar's groups: the official ones with the Gravecord group before the last.
+/// The sidebar's groups: DDRT Settings sits right after Notifications (above Billing), matching the Vencord layout.
 fn sections() -> impl Iterator<Item = &'static (Option<&'static str>, &'static [Entry])> {
-    let (head, tail) = SECTIONS.split_at(SECTIONS.len() - 1);
-    head.iter()
+    let (account_head, rest) = SECTIONS.split_at(1);
+    let (middle, tail) = rest.split_at(rest.len() - 1);
+    account_head
+        .iter()
+        .chain(std::iter::once(&GRAVECORD_SECTION))
+        .chain(middle.iter())
         // Always expose Staff Only / Experiments for DDRT parity with Discord Phoenix.
         .chain(std::iter::once(&STAFF_SECTION))
-        .chain(std::iter::once(&GRAVECORD_SECTION))
         .chain(tail)
 }
 
@@ -3012,6 +3016,7 @@ impl Root {
                     _ => unreachable!(),
                 },
                 Page::Themes => self.themes_page(panel_width, cx),
+                Page::BackupRestore => self.backup_page(cx),
                 page => {
                     let mut els: Vec<AnyElement> = pages::nodes(page)
                         .iter()
@@ -3922,11 +3927,19 @@ mod scroll_tests {
 
     #[test]
     fn gravecord_section_has_three_entries() {
-        assert_eq!(GRAVECORD_SECTION.0, Some("DDRT"));
+        assert_eq!(GRAVECORD_SECTION.0, Some("DDRT Settings"));
         let labels: Vec<&str> = GRAVECORD_SECTION.1.iter().map(|e| e.label).collect();
         let pages: Vec<Page> = GRAVECORD_SECTION.1.iter().map(|e| e.page).collect();
-        assert_eq!(labels, vec!["DDRT", "Plugins", "Themes"]);
-        assert_eq!(pages, vec![Page::Gravecord, Page::Plugins, Page::Themes]);
+        assert_eq!(labels, vec!["DDRT", "Plugins", "Themes", "Backup & Restore"]);
+        assert_eq!(
+            pages,
+            vec![
+                Page::Gravecord,
+                Page::Plugins,
+                Page::Themes,
+                Page::BackupRestore
+            ]
+        );
     }
 }
 

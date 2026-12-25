@@ -297,8 +297,21 @@ pub(super) fn invite_error(report: &Value) -> Option<InviteError> {
 
 impl Root {
     pub(super) fn open_invite(&mut self, cx: &mut Context<Self>) {
-        let Some(channel) = self.channel.or_else(|| {
-            self.current_guild()
+        if let Some(guild) = self.guild {
+            self.open_invite_in(guild, self.channel, cx);
+        }
+    }
+
+    /// The invite window of `guild`, for `channel` when an invite can be made there. The view behind it stays.
+    pub(super) fn open_invite_in(
+        &mut self,
+        guild: Id,
+        channel: Option<Id>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(channel) = channel.or_else(|| {
+            self.stores
+                .guild(guild)
                 .and_then(|guild| {
                     guild
                         .channels

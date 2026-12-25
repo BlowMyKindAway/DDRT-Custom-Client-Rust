@@ -178,7 +178,7 @@ pub fn register_uninstall(key_name: &str, entry: &UninstallEntry) -> Result<()> 
         .context("Could not write the Apps & features entry")?;
     }
     let key = Key(key);
-    set_string(&key, "DisplayName", "gravecord")?;
+    set_string(&key, "DisplayName", "DDRT")?;
     set_string(&key, "DisplayVersion", entry.version)?;
     set_string(&key, "Publisher", PUBLISHER)?;
     set_string(&key, "InstallLocation", &entry.dir.display().to_string())?;
@@ -226,7 +226,7 @@ const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const STARTUP_APPROVED_KEY: &str =
     r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 /// The Run value the app's "open on startup" switch writes (`app/src/autostart.rs`).
-const STARTUP_VALUE: &str = "gravecord";
+const STARTUP_VALUE: &str = "DDRT";
 const DISCORD_PROTOCOL_ROOT: &str = r"Software\Classes";
 const DISCORD_PROTOCOL_KEY: &str = r"Software\Classes\discord";
 const DISCORD_COMMAND_KEY: &str = r"Software\Classes\discord\shell\open\command";

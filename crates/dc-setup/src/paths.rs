@@ -5,8 +5,8 @@ use std::path::{Component, Path, PathBuf};
 /// Name of the install record written next to the program: the files, shortcuts and registry key it created.
 pub const MANIFEST: &str = "install.manifest";
 pub const UNINSTALLER: &str = "uninstall.exe";
-pub const DEFAULT_KEY: &str = "gravecord";
-pub const DEFAULT_SHORTCUT: &str = "gravecord";
+pub const DEFAULT_KEY: &str = "DDRT";
+pub const DEFAULT_SHORTCUT: &str = "DDRT";
 
 /// A payload path: relative, `/` separated, with only plain names in it.
 pub fn safe_relative(path: &str) -> Option<PathBuf> {
@@ -24,15 +24,15 @@ pub fn safe_relative(path: &str) -> Option<PathBuf> {
 }
 
 pub fn default_install_dir(local_app_data: &Path) -> PathBuf {
-    local_app_data.join("Programs").join("gravecord")
+    local_app_data.join("Programs").join("DDRT")
 }
 
-/// The folder the files actually go to. A folder picked by hand that already holds other things gets a `gravecord`
+/// The folder the files actually go to. A folder picked by hand that already holds other things gets a `DDRT`
 /// folder inside it, so choosing Documents never scatters the program there. `has_content` tells whether the folder
 /// exists with entries in it; `has_manifest` whether it is an earlier install of ours.
 pub fn resolve_install_dir(chosen: &Path, has_content: bool, has_manifest: bool) -> PathBuf {
     if has_content && !has_manifest {
-        chosen.join("gravecord")
+        chosen.join("DDRT")
     } else {
         chosen.to_owned()
     }

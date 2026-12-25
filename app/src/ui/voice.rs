@@ -225,13 +225,19 @@ impl Root {
     }
 
     pub(super) fn send_voice_state(&self, guild: Id, channel: Option<Id>) {
+        let real_video = self.call.as_ref().is_some_and(|call| call.camera);
+        let (self_mute, self_deaf, self_video) =
+            super::plugin_hooks::fake_mute_and_deafen::apply_outbound(
+                self.engine_mute(),
+                self.self_deaf,
+                real_video,
+            );
         let _ = self.requests.send(Request::VoiceState {
             guild,
             channel,
-            // Advertise the same effective mute that the audio engine applies.
-            self_mute: self.engine_mute(),
-            self_deaf: self.self_deaf,
-            self_video: self.call.as_ref().is_some_and(|call| call.camera),
+            self_mute,
+            self_deaf,
+            self_video,
             flags: self.voice_flags(),
         });
     }

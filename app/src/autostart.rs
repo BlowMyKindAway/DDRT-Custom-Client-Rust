@@ -15,7 +15,7 @@
 use std::path::Path;
 
 /// The Run value's name: the exe's file name without `.exe`, as the official `appName` is.
-pub const VALUE_NAME: &str = "gravecord";
+pub const VALUE_NAME: &str = "DDRT";
 #[cfg(not(unix))]
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 #[cfg(not(unix))]

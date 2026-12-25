@@ -145,7 +145,7 @@ impl State {
 
     /// None is a separator (desktop-core 1275).
     pub fn menu(self) -> Vec<Option<MenuItem>> {
-        let mut items = vec![Some(MenuItem::disabled("gravecord"))];
+        let mut items = vec![Some(MenuItem::disabled("DDRT"))];
         let v = self.voice;
         if v.connected {
             let mut mute = MenuItem::action("Mute", Action::Mute);
@@ -188,8 +188,8 @@ impl State {
                 Action::Acknowledgements,
             )),
             None,
-            Some(MenuItem::action("Restart gravecord", Action::Restart)),
-            Some(MenuItem::action("Quit gravecord", Action::Quit)),
+            Some(MenuItem::action("Restart DDRT", Action::Restart)),
+            Some(MenuItem::action("Quit DDRT", Action::Quit)),
         ]);
         items
     }

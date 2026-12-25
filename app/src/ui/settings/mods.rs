@@ -143,18 +143,21 @@ fn plugin_item_heights(
         + 40.
         + if has_selected_tags { 34. } else { 0. }
         + 24.;
-    let mut heights = Vec::with_capacity(1 + shown.len().max(1));
+    let row_count = shown.len().div_ceil(2);
+    let mut heights = Vec::with_capacity(1 + row_count.max(1));
     heights.push(header_h);
     if shown.is_empty() {
         heights.push(90.);
         return heights;
     }
-    for (idx, def) in shown.iter().enumerate() {
+    for (row_idx, pair) in shown.chunks(2).enumerate() {
         let mut h = CARD_HEIGHT_HINT;
-        if expanded.contains(def.id) {
-            h += 24. + def.settings.len().max(1) as f32 * 76.;
+        for def in pair {
+            if expanded.contains(def.id) {
+                h = h.max(CARD_HEIGHT_HINT + 24. + def.settings.len().max(1) as f32 * 76.);
+            }
         }
-        if idx + 1 == shown.len() {
+        if row_idx + 1 == row_count {
             h += 57.;
         }
         heights.push(h);
@@ -515,7 +518,7 @@ impl Root {
             mods.cached_status = mods.status;
             mods.cached_tags = mods.selected_tags.clone();
             mods.cached_rev = rev;
-            let count = 1 + mods.cached_shown.len().max(1);
+            let count = 1 + mods.cached_shown.len().div_ceil(2).max(1);
             let mut list = ListState::new(count, ListAlignment::Top, px(400.));
             if mods.cached_shown.len() <= MEASURE_ALL_LIMIT {
                 list = list.measure_all();
@@ -541,7 +544,8 @@ impl Root {
                     existing.remeasure_items(0..1);
                     for &id in &mods.expanded {
                         if let Some(pos) = mods.cached_shown.iter().position(|def| def.id == id) {
-                            existing.remeasure_items((pos + 1)..(pos + 2));
+                            let row = pos / 2 + 1;
+                            existing.remeasure_items(row..(row + 1));
                         }
                     }
                 }
@@ -988,12 +992,36 @@ impl Root {
                             .child(subtle("No plugins meet the search criteria."))
                             .into_any_element(),
                     )
-                } else if let Some(&def) = this.settings_extra.mods.cached_shown.get(index - 1) {
-                    let is_last = index == shown_len;
+                } else if let Some(&left_def) =
+                    this.settings_extra.mods.cached_shown.get((index - 1) * 2)
+                {
+                    let right_def = this
+                        .settings_extra
+                        .mods
+                        .cached_shown
+                        .get((index - 1) * 2 + 1)
+                        .copied();
+                    let is_last = index == shown_len.div_ceil(2);
                     centered(
                         div()
-                            .pb(px(if is_last { 65. } else { 8. }))
-                            .child(this.plugin_card(def, &state, cx))
+                            .pb(px(if is_last { 65. } else { 10. }))
+                            .flex()
+                            .items_stretch()
+                            .gap(px(12.))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .child(this.plugin_card(left_def, &state, cx)),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .when_some(right_def, |slot, def| {
+                                        slot.child(this.plugin_card(def, &state, cx))
+                                    }),
+                            )
                             .into_any_element(),
                     )
                 } else {

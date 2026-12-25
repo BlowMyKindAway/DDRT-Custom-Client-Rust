@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Invite code for the Gravecord community server, opened inside gravecord through the existing invite modal.
-pub(crate) const GRAVECORD_INVITE_CODE: &str = "8UV9SQTtAB";
+pub(crate) const DDRT_INVITE_CODE: &str = "3fb9Q7ucSN";
 
 /// How often the Gravecord page refreshes the process's private working set while visible.
 const MEMORY_REFRESH_INTERVAL: Duration = Duration::from_secs(2);
@@ -545,6 +545,79 @@ impl Root {
 
         let mut sections = vec![hero];
 
+        let quick_card = |id: &'static str, title: &'static str, icon_name: &'static str| {
+            div()
+                .id(id)
+                .flex_1()
+                .min_w(px(140.))
+                .px(px(14.))
+                .py(px(12.))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(color("--border-subtle"))
+                .bg(color("--background-surface-higher"))
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .cursor_pointer()
+                .hover(|s| s.bg(color("--background-mod-subtle")))
+                .child(mask_icon(icon_name, 18., "--text-default"))
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(color("--text-strong"))
+                        .child(title),
+                )
+        };
+        sections.push(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight(600.))
+                        .text_color(color("--text-muted"))
+                        .child("Quick Actions"),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(8.))
+                        .child(
+                            quick_card("ddrt-qa-bug", "Report a Bug", "report_bug").on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    this.settings_subpage_open(
+                                        super::actions::Subpage::ReportBug,
+                                        cx,
+                                    );
+                                }),
+                            ),
+                        )
+                        .child(
+                            quick_card("ddrt-qa-themes", "Edit Themes", "appearance").on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    this.open_settings_page("themes", cx);
+                                }),
+                            ),
+                        )
+                        .child(
+                            quick_card("ddrt-qa-source", "View Source Code", "developer").on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    this.settings_open_url(
+                                        "https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust",
+                                        cx,
+                                    );
+                                }),
+                            ),
+                        ),
+                )
+                .into_any_element(),
+        );
+
         if let Some((notes_heading, bullets)) =
             updater::notes::notes_for_display(&current, &state, status.release_notes.as_ref())
         {
@@ -768,13 +841,13 @@ impl Root {
                 cx,
             )
             .on_click(cx.listener(|this, _, _, cx| {
-                this.open_invite_link(GRAVECORD_INVITE_CODE, cx);
+                this.open_invite_link(DDRT_INVITE_CODE, cx);
             }))
             .into_any_element();
 
         let server_row = row(
-            "DDRT server",
-            "Nightly posts, help and suggestions.",
+            "𝔛𝔭𝔩𝔬𝔦𝔱ℌ𝔲𝔟",
+            "Community, help and updates.",
             vec![server_btn],
         );
 

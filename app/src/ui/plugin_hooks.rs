@@ -39,6 +39,7 @@ pub(in crate::ui) use custom_timestamps::{custom_header_time, custom_tooltip_tim
 pub(in crate::ui) mod banners_everywhere;
 pub(in crate::ui) mod client_theme;
 pub(in crate::ui) mod custom_user_colors;
+pub(in crate::ui) mod ddt_quest_automator;
 mod dataset_cache;
 pub(in crate::ui) mod dearrow;
 pub(in crate::ui) mod declutter;
@@ -53,6 +54,7 @@ pub(in crate::ui) mod equicord_toolbox;
 pub(in crate::ui) mod equissant;
 pub(in crate::ui) mod exit_sounds;
 pub(in crate::ui) mod export_messages;
+pub(in crate::ui) mod fake_mute_and_deafen;
 pub(in crate::ui) mod fake_profile_themes;
 pub(in crate::ui) mod fast_delete_channels;
 pub(in crate::ui) mod favorite_anything;
@@ -83,6 +85,7 @@ pub(in crate::ui) mod invisible_chat;
 mod irc_colors;
 pub(in crate::ui) mod keyboard_navigation;
 pub(in crate::ui) mod keyboard_sounds;
+pub(in crate::ui) mod larp_cord;
 pub(in crate::ui) mod last_active;
 pub(in crate::ui) mod loading_quotes;
 pub(in crate::ui) mod login_with_qr;
@@ -110,6 +113,7 @@ pub(in crate::ui) mod no_role_headers;
 pub(in crate::ui) mod no_rpc;
 pub(crate) use no_rpc::disabled as no_rpc_disabled;
 pub(in crate::ui) mod orbolay_bridge;
+pub(in crate::ui) mod osint_toolkit;
 pub(in crate::ui) mod override_forum_defaults;
 pub(in crate::ui) mod party_mode;
 pub(crate) mod passcode_lock;
@@ -144,6 +148,8 @@ pub(in crate::ui) mod sidebar_chat;
 pub(in crate::ui) mod signature;
 pub(crate) use signature::signature_send;
 pub(in crate::ui) mod silence_users;
+pub(in crate::ui) mod silent_delete;
+pub(in crate::ui) mod silent_edit;
 pub(in crate::ui) mod snowfall;
 pub(in crate::ui) mod song_link;
 pub(in crate::ui) mod song_spotlight;
@@ -1279,6 +1285,12 @@ pub(in crate::ui) fn has_own_section(id: &str) -> bool {
             | "CustomRPC"
             | "LimitlessScreenshare"
             | "Decor"
+            | "DDTQuestAutomator"
+            | "FakeMuteAndDeafen"
+            | "LarpCord"
+            | "OSINTToolkit"
+            | "SilentDelete"
+            | "SilentEdit"
             | "Streaks"
             | "VoiceMessageTranscriber"
             | "KeywordNotify"
@@ -1373,6 +1385,12 @@ impl super::Root {
             "CustomRPC" => Some(self.custom_rpc_settings(cx)),
             "LimitlessScreenshare" => Some(self.limitless_screenshare_settings(cx)),
             "Decor" => Some(self.decor_settings(cx)),
+            "DDTQuestAutomator" => Some(self.ddt_quest_automator_settings(cx)),
+            "FakeMuteAndDeafen" => Some(self.fake_mute_and_deafen_settings(cx)),
+            "LarpCord" => Some(self.larp_cord_settings(cx)),
+            "OSINTToolkit" => Some(self.osint_toolkit_settings(cx)),
+            "SilentDelete" => Some(self.silent_delete_settings(cx)),
+            "SilentEdit" => Some(self.silent_edit_settings(cx)),
             "Streaks" => Some(self.streaks_settings(cx)),
             "VoiceMessageTranscriber" => Some(self.transcriber_settings(cx)),
             "KeywordNotify" => Some(self.keyword_notify_settings(cx)),

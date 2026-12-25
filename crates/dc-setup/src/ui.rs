@@ -1012,7 +1012,7 @@ pub fn run(start: Start) -> i32 {
         let hwnd = match CreateWindowExW(
             WINDOW_EX_STYLE(0),
             class,
-            w!("gravecord setup"),
+            w!("DDRT setup"),
             style,
             CW_USEDEFAULT,
             CW_USEDEFAULT,

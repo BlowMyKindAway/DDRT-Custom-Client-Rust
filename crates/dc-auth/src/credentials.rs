@@ -15,10 +15,10 @@ use std::time::Duration;
 use zeroize::Zeroize;
 
 /// The service name every entry lives under.
-pub const SERVICE: &str = "gravecord";
+pub const SERVICE: &str = "ddrt";
 /// The environment variable naming a separate profile: its own credential service and its own data folder, so a
 /// second copy of the app keeps its login apart from the installed one's.
-pub const PROFILE_VAR: &str = "GRAVECORD_PROFILE";
+pub const PROFILE_VAR: &str = "DDRT_PROFILE";
 
 /// The profile `GRAVECORD_PROFILE` names: 1 to 32 ASCII letters, digits, `-` or `_`, other than the names the
 /// app's own folders and services use (`capture`, `plugins`). Anything else is no profile.
@@ -218,7 +218,7 @@ mod native {
 
     pub fn write(target: &str, secret: &[u8]) -> Result<(), CredentialError> {
         let mut name = wide(target);
-        let mut user = wide("gravecord");
+        let mut user = wide("ddrt");
         let mut blob = secret.to_vec();
         let credential = CREDENTIALW {
             Flags: 0,
@@ -278,8 +278,8 @@ mod tests {
 
     #[test]
     fn a_profile_has_its_own_service() {
-        assert_eq!(service_for(None), "gravecord");
-        assert_eq!(service_for(Some("qr-test")), "gravecord-qr-test");
+        assert_eq!(service_for(None), "ddrt");
+        assert_eq!(service_for(Some("qr-test")), "ddrt-qr-test");
         assert!(valid_profile("qr-test_2"));
         assert!(!valid_profile(""));
         assert!(!valid_profile("plugins"));

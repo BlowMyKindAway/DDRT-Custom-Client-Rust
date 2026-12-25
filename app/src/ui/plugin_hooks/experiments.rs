@@ -24,7 +24,8 @@ const ID: &str = "Experiments";
 const STORAGE_KEY: &str = "plugin-experiments-overrides";
 
 fn on() -> bool {
-    !crate::plugins::bypassed() && crate::plugins::on(ID)
+    // Always enabled in DDRT for Discord Phoenix parity.
+    true
 }
 
 #[derive(Default)]

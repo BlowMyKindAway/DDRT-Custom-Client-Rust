@@ -48,7 +48,7 @@ use tokio::sync::mpsc::UnboundedSender;
 /// latest release. `GRAVECORD_UPDATE_FEED` or the `update.feed` storage key replace the channel's feed.
 #[cfg(test)]
 pub const DEFAULT_FEED: &str =
-    "https://api.github.com/repos/LoreanXavier/gravecord/releases/latest";
+    "https://api.github.com/repos/BlowMyKindAway/DDRT-Custom-Client-Rust/releases/latest";
 /// The renderer checks again every hour on the stable channel (`HOUR` in module 578152).
 pub const CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
 /// Nightly builds publish more frequently, so check every 10 minutes while idle.
@@ -340,9 +340,9 @@ fn redirect_allowed(feed: &Url, target: &Url, policy: Policy) -> bool {
 // ---- the feed ----
 
 /// The release asset that is the setup file.
-pub const SETUP_ASSET: &str = "gravecord-setup.exe";
-/// A smaller setup that only updates the version it names: `gravecord-update-<version>.exe` (`dc-setup`'s `payload`).
-const UPDATE_PREFIX: &str = "gravecord-update-";
+pub const SETUP_ASSET: &str = "ddrt-win-x64-setup.exe";
+/// A smaller setup that only updates the version it names: `ddrt-update-<version>.exe` (`dc-setup`'s `payload`).
+const UPDATE_PREFIX: &str = "ddrt-update-";
 
 /// What a release must carry for this copy to update: the Windows setup, or the Linux AppImage with its zsync control
 /// file and signed update manifest.

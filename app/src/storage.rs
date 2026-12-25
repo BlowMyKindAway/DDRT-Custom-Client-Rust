@@ -30,7 +30,7 @@ static LOAD_FAILED: AtomicBool = AtomicBool::new(false);
 /// `GRAVECORD_PROFILE` names (`dc_auth::credentials::profile`), which also keeps its own login entry.
 fn folder(capture: bool, profile: Option<&str>) -> String {
     if capture {
-        "gravecord-capture".to_owned()
+        "ddrt-capture".to_owned()
     } else {
         dc_auth::credentials::service_for(profile)
     }
@@ -93,7 +93,7 @@ pub fn home_dir() -> Option<PathBuf> {
 /// folder of its own under the system temp folder, so it never reads the install's caches or rotates its logs.
 pub fn data_dir() -> Option<PathBuf> {
     if cfg!(test) {
-        return Some(std::env::temp_dir().join("gravecord-test"));
+        return Some(std::env::temp_dir().join("ddrt-test"));
     }
     local_app_data().map(|dir| dir.join(folder(is_capture_run(), dc_auth::credentials::profile())))
 }
@@ -473,7 +473,7 @@ mod tests {
         let dir = data_dir().expect("a data folder");
         assert!(dir.starts_with(std::env::temp_dir()), "{}", dir.display());
         if let Some(install) = local_app_data() {
-            assert!(!dir.starts_with(install.join("gravecord")), "{}", dir.display());
+            assert!(!dir.starts_with(install.join("ddrt")), "{}", dir.display());
         }
     }
 
@@ -489,7 +489,7 @@ mod tests {
         let local = Path::new("C:\\Users\\someone\\AppData\\Local");
         let owner = file_in(local, false);
         let harness = file_in(local, true);
-        assert_eq!(owner, local.join("gravecord").join("storage.json"));
+        assert_eq!(owner, local.join("ddrt").join("storage.json"));
         assert_eq!(
             harness,
             local.join("gravecord-capture").join("storage.json")

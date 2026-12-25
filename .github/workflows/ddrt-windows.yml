@@ -1,4 +1,4 @@
-name: DDRT Windows Release (x64, arm64)
+name: DDRT Windows Release (x64)
 
 on:
   push:
@@ -63,9 +63,6 @@ jobs:
           - arch: x64
             runner: windows-2022
             target: x86_64-pc-windows-msvc
-          - arch: arm64
-            runner: windows-11-arm
-            target: aarch64-pc-windows-msvc
     env:
       LIBCLANG_PATH: C:\Program Files\LLVM\bin
       NASM_VERSION: '3.01'
@@ -120,7 +117,6 @@ jobs:
           echo "GRAVECORD_DIST_DIR=$RUNNER_TEMP/dist" >> "$GITHUB_ENV"
 
       - name: Build & package (x64)
-        if: matrix.arch == 'x64'
         shell: pwsh
         env:
           RUSTFLAGS: -C target-feature=+crt-static
@@ -128,29 +124,15 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           cargo run --locked -p xtask -- package --portable-zip --unsigned
 
-      - name: Build binary (arm64)
-        if: matrix.arch == 'arm64'
-        shell: pwsh
-        env:
-          RUSTFLAGS: -C target-feature=+crt-static
-          CC_aarch64_pc_windows_msvc: clang
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          cargo build --release --locked --target ${{ matrix.target }} -p gravecord
-
       - name: Collect packages
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p packages
-          if [ "${{ matrix.arch }}" = "x64" ]; then
-            cp "$GRAVECORD_DIST_DIR/gravecord-setup.exe" packages/ddrt-win-x64-setup.exe
-            cp "$GRAVECORD_DIST_DIR/gravecord-portable.zip" packages/ddrt-win-x64-portable.zip
-          else
-            cp "target/${{ matrix.target }}/release/gravecord.exe" packages/ddrt-win-arm64.exe
-          fi
+          cp "$GRAVECORD_DIST_DIR/gravecord-setup.exe" packages/ddrt-win-x64-setup.exe
+          cp "$GRAVECORD_DIST_DIR/gravecord-portable.zip" packages/ddrt-win-x64-portable.zip
           cd packages
-          sha256sum * > "SHA256SUMS-win-${{ matrix.arch }}.txt"
+          sha256sum * > "SHA256SUMS-win-x64.txt"
 
       - uses: actions/upload-artifact@v4
         with:

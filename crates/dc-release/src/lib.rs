@@ -150,15 +150,15 @@ pub fn append(body: &[u8], manifest: &[u8], signature: &[u8; SIGNATURE_LEN]) -> 
 pub fn setup_event_names(install_dir: &std::path::Path) -> (String, String) {
     let key = install_key(install_dir);
     (
-        format!("Local\\gravecord.setup.{key}.active"),
-        format!("Local\\gravecord.setup.{key}.show"),
+        format!("Local\\ddrt.setup.{key}.active"),
+        format!("Local\\ddrt.setup.{key}.show"),
     )
 }
 
 /// The event the setup waits for after it started the new version: the app sets it once its first window is on screen,
 /// so the setup's window never leaves an empty desktop behind.
 pub fn app_drawn_event_name(install_dir: &std::path::Path) -> String {
-    format!("Local\\gravecord.setup.{}.drawn", install_key(install_dir))
+    format!("Local\\ddrt.setup.{}.drawn", install_key(install_dir))
 }
 
 /// One short name for `install_dir`, however its path is spelled.
