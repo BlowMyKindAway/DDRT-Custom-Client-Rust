@@ -96,6 +96,11 @@ jobs:
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
           cargo fetch --locked --target "${{ matrix.target }}"
 
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: linux-${{ matrix.arch }}
+
       - name: Build & package
         run: |
           echo "GRAVECORD_NIGHTLY_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"

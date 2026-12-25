@@ -108,6 +108,11 @@ jobs:
           rustup target add ${{ matrix.target }}
           cargo fetch --locked --target ${{ matrix.target }}
 
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-${{ matrix.arch }}
+
       - name: Set dist dir
         shell: bash
         run: |
