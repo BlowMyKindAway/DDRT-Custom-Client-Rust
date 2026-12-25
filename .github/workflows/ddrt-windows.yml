@@ -54,16 +54,17 @@ jobs:
   windows:
     name: Windows ${{ matrix.arch }}
     needs: preflight
-    runs-on: windows-2022
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
-    continue-on-error: ${{ matrix.arch == 'arm64' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: x64
+            runner: windows-2022
             target: x86_64-pc-windows-msvc
           - arch: arm64
+            runner: windows-11-arm
             target: aarch64-pc-windows-msvc
     env:
       LIBCLANG_PATH: C:\Program Files\LLVM\bin
@@ -127,6 +128,7 @@ jobs:
         shell: pwsh
         env:
           RUSTFLAGS: -C target-feature=+crt-static
+          CC_aarch64_pc_windows_msvc: clang
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           cargo build --release --locked --target ${{ matrix.target }} -p gravecord
