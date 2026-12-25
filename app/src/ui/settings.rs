@@ -164,7 +164,7 @@ impl Entry {
 
     fn icon_path(&self) -> SharedString {
         if self.page == Page::Gravecord {
-            SharedString::from("branding/gravecord/ui/rail_home.svg")
+            SharedString::from("icons/sb_discord.svg")
         } else {
             SharedString::from(format!("icons/settings_{}.svg", self.icon))
         }

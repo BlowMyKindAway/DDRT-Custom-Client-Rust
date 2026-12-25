@@ -448,7 +448,7 @@ impl Root {
             .justify_center()
             .child(
                 svg()
-                    .path("branding/gravecord/ui/rail_home.svg")
+                    .path("icons/sb_discord.svg")
                     .size(px(34.))
                     .flex_none()
                     .text_color(gpui::white()),

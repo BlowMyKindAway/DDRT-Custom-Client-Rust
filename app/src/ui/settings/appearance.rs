@@ -256,7 +256,7 @@ impl Root {
         use crate::branding::{self, IconSet};
         let selected = branding::selected();
         let options = [
-            (IconSet::Gravecord, "Gravecord"),
+            (IconSet::Gravecord, "DDRT"),
             (IconSet::Original, dc_intl::tr("Original")),
             (IconSet::Custom, dc_intl::tr("Custom")),
         ]
@@ -330,9 +330,9 @@ impl Root {
             .child(div().font_weight(FontWeight(600.)).child("Icon Set"))
             .child(div().text_size(px(14.)).line_height(px(18.)).text_color(color("--text-subtle"))
                 .child(if cfg!(windows) {
-                    "Choose Gravecord or original icons, or your own picture for the Home button at the top left. Windows shortcuts keep the Gravecord icon."
+                    "Choose DDRT or original icons, or your own picture for the Home button at the top left. Windows shortcuts keep the DDRT icon."
                 } else {
-                    "Choose Gravecord or original icons, or your own picture for the Home button at the top left. The app menu entry keeps the Gravecord icon."
+                    "Choose DDRT or original icons, or your own picture for the Home button at the top left. The app menu entry keeps the DDRT icon."
                 }))
             .child(div().flex().gap(px(12.)).children(options)).into_any_element()
     }
