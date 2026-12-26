@@ -7,6 +7,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, px};
 
 pub(in crate::ui) const ID: &str = "SilentDelete";
 
+#[allow(dead_code)]
 pub(in crate::ui) fn on() -> bool {
     !crate::plugins::bypassed() && crate::plugins::on(ID)
 }
@@ -28,6 +29,7 @@ pub(in crate::ui) fn replacement_text() -> String {
 
 impl Root {
     /// Sends the replacement text and deletes the original message in `channel`.
+    #[allow(dead_code)]
     pub(in crate::ui) fn execute_silent_delete(&self, channel: Id, message: Id) {
         if !on() {
             return;

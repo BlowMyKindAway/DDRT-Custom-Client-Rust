@@ -8,6 +8,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, px};
 
 pub(in crate::ui) const ID: &str = "SilentEdit";
 
+#[allow(dead_code)]
 pub(in crate::ui) fn on() -> bool {
     !crate::plugins::bypassed() && crate::plugins::on(ID)
 }
@@ -23,6 +24,7 @@ pub(in crate::ui) fn suppress_notifications() -> bool {
 
 impl Root {
     /// Replaces `message` in `channel` with `content` and deletes the original message.
+    #[allow(dead_code)]
     pub(in crate::ui) fn execute_silent_edit(&self, channel: Id, message: Id, content: String) {
         if !on() || content.trim().is_empty() {
             return;

@@ -75,6 +75,7 @@ fn set_override(name: &str, bucket: Option<i64>) {
 }
 
 /// Whether the sidebar shows the Staff Only section.
+#[allow(dead_code)]
 pub(in crate::ui) fn experiments_on() -> bool {
     on()
 }

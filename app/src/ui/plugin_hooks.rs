@@ -223,7 +223,6 @@ pub(in crate::ui) mod friend_tags;
 pub(in crate::ui) mod friendship_ranks;
 pub(in crate::ui) use equibop_stream_fixes::{equibop_can_stream, equibop_screen_settings};
 mod experiments;
-pub(in crate::ui) use experiments::experiments_on;
 mod expression_manager;
 pub(in crate::ui) mod fake_nitro;
 pub(crate) use expression_manager::sticker_url as expression_sticker_url;

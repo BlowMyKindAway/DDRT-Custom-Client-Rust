@@ -8,6 +8,7 @@ use gpui::{
 use serde_json::{Value, json};
 use std::cell::RefCell;
 
+#[allow(dead_code)]
 pub(in crate::ui) const ID: &str = "LarpCord";
 const STORAGE_KEY: &str = "plugin-larpcord-data";
 
@@ -41,6 +42,7 @@ fn save(profile: &LocalProfile) {
     }
 }
 
+#[allow(dead_code)]
 pub(in crate::ui) fn on() -> bool {
     !crate::plugins::bypassed() && crate::plugins::on(ID)
 }

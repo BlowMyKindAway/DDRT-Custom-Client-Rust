@@ -4,6 +4,7 @@ use super::super::{Root, color};
 use chrono::{DateTime, Utc};
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Styled, div, px};
 
+#[allow(dead_code)]
 pub(in crate::ui) const ID: &str = "OSINTToolkit";
 pub(in crate::ui) const DISCORD_EPOCH_MS: u64 = 1_420_070_400_000;
 
@@ -36,6 +37,7 @@ impl SnowflakeInfo {
     }
 }
 
+#[allow(dead_code)]
 pub(in crate::ui) fn on() -> bool {
     !crate::plugins::bypassed() && crate::plugins::on(ID)
 }
