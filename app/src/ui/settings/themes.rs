@@ -1202,8 +1202,155 @@ impl Root {
                 format!("Showing {shown_total} of {count}")
             };
 
+            let stacked_preview = width < 480.;
+            let active_items: Vec<_> = local.iter().filter(|item| item.enabled).collect();
+            let has_backdrop = themes::has_backdrop();
+            let mini_preview = div()
+                .flex_none()
+                .w(px(152.))
+                .h(px(94.))
+                .rounded(px(9.))
+                .overflow_hidden()
+                .border_1()
+                .border_color(color("--border-subtle"))
+                .child(preview::from_colors(
+                    color("--background-base-lowest"),
+                    color("--background-base-lower"),
+                    color("--chat-background-default"),
+                    color("--background-brand"),
+                    color("--text-strong"),
+                    true,
+                ));
+
+            let banner_body = if !cfg.enabled {
+                let resume = action("themes-banner-resume", "Resume styles", None, true).on_click(
+                    cx.listener(|_, _, _, cx| {
+                        themes::set_master_enabled(true);
+                        cx.notify();
+                    }),
+                );
+                column()
+                    .flex_1()
+                    .gap(px(4.))
+                    .child(title("Styles paused"))
+                    .child(subtle(format!(
+                        "{active_count} active theme(s) saved. Resume custom themes to preview live."
+                    )))
+                    .child(row().pt(px(4.)).child(resume))
+            } else if let Some(primary) = active_items.first().copied() {
+                let heading = if active_items.len() > 1 {
+                    format!("{} (+{} more)", primary.meta.name, active_items.len() - 1)
+                } else {
+                    primary.meta.name.clone()
+                };
+                let mut detail_parts = Vec::new();
+                if !primary.meta.author.is_empty() {
+                    detail_parts.push(format!("by {}", primary.meta.author));
+                }
+                if has_backdrop {
+                    detail_parts.push("Wallpaper & scrim active".to_owned());
+                } else if primary.customisable {
+                    detail_parts.push("Customisable variables available".to_owned());
+                } else {
+                    detail_parts.push("Active palette".to_owned());
+                }
+                let disable_file = primary.filename.clone();
+                let disable_all = active_items.len() > 1;
+                let disable_label: &'static str = if disable_all { "Disable all" } else { "Disable" };
+                let disable_btn = quiet("themes-banner-disable", disable_label).on_click(
+                    cx.listener(move |_, _, _, cx| {
+                        if disable_all {
+                            themes::disable_all_local_themes();
+                        } else {
+                            themes::toggle_local_theme(&disable_file, false);
+                        }
+                        cx.notify();
+                    }),
+                );
+                let customise_btn = primary.customisable.then(|| {
+                    let custom_file = primary.filename.clone();
+                    let already = customising.as_ref() == Some(&custom_file);
+                    let target_page = local
+                        .iter()
+                        .position(|item| item.filename == custom_file)
+                        .map_or(0, |pos| pos / LOCAL_PER_PAGE);
+                    let search_handle = local_search(cx);
+                    action("themes-banner-customise", "Configure", None, false).on_click(
+                        cx.listener(move |_, _, _, cx| {
+                            if !already {
+                                search_handle.update(cx, |e, cx| {
+                                    e.set_text("");
+                                    cx.notify();
+                                });
+                            }
+                            UI_STATE.with(|s| {
+                                let mut st = s.borrow_mut();
+                                if already {
+                                    st.customising = None;
+                                } else {
+                                    st.local_filter = LocalFilter::All;
+                                    st.local_page = target_page;
+                                    st.customising = Some(custom_file.clone());
+                                }
+                                st.refused.clear();
+                                st.custom_waiting.clear();
+                            });
+                            cx.notify();
+                        }),
+                    )
+                });
+                let head_row = row().gap(px(6.)).child(title(heading).truncate()).when(
+                    has_backdrop,
+                    |r| {
+                        r.child(
+                            div()
+                                .flex_none()
+                                .px(px(6.))
+                                .py(px(1.))
+                                .rounded(px(4.))
+                                .border_1()
+                                .border_color(color("--border-subtle"))
+                                .bg(solid("--background-base-lower"))
+                                .text_size(px(10.))
+                                .font_weight(FontWeight(600.))
+                                .text_color(color("--text-muted"))
+                                .child("Wallpaper"),
+                        )
+                    },
+                );
+                column()
+                    .flex_1()
+                    .gap(px(4.))
+                    .child(head_row)
+                    .child(subtle(detail_parts.join("  ·  ")).truncate())
+                    .child(row().pt(px(4.)).children(customise_btn).child(disable_btn))
+            } else {
+                let browse = action("themes-banner-store", "Browse Store", None, false).on_click(
+                    cx.listener(|this, _, _, cx| this.themes_select(ThemesTab::Store, cx)),
+                );
+                column()
+                    .flex_1()
+                    .gap(px(4.))
+                    .child(title("Default Phoenix"))
+                    .child(subtle(
+                        "Built-in Discord Phoenix palette active. Enable any preset theme below to preview live.",
+                    ))
+                    .child(row().pt(px(4.)).child(browse))
+            };
+
+            let active_banner = row()
+                .gap(px(16.))
+                .p(px(14.))
+                .rounded(px(10.))
+                .bg(solid("--background-surface-high"))
+                .border_1()
+                .border_color(color("--border-subtle"))
+                .when(!stacked_preview, |r| r.child(mini_preview))
+                .child(banner_body);
+
             let mut list = column()
                 .gap(px(10.))
+                .child(active_banner)
                 .child(
                     row()
                         .justify_between()
@@ -1289,10 +1436,11 @@ impl Root {
                             cx.notify();
                         }))
                 });
+                let toggle_file = filename.clone();
                 let toggle = render::plugin_switch(
                     format!("theme-toggle-{filename}").into(),
                     item.enabled,
-                    move |_, on| themes::toggle_local_theme(&item.filename, on),
+                    move |_, on| themes::toggle_local_theme(&toggle_file, on),
                     cx,
                 )
                 .into_any_element();

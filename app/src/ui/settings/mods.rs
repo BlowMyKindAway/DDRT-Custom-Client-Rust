@@ -38,6 +38,7 @@ enum StatusFilter {
     Enabled,
     Disabled,
     New,
+    Ddrt,
     Vencord,
     Equicord,
 }
@@ -49,6 +50,7 @@ impl StatusFilter {
         Self::Enabled,
         Self::Disabled,
         Self::New,
+        Self::Ddrt,
         Self::Vencord,
         Self::Equicord,
     ];
@@ -60,6 +62,7 @@ impl StatusFilter {
             Self::Enabled => "Show Enabled",
             Self::Disabled => "Show Disabled",
             Self::New => "Show New",
+            Self::Ddrt => "Show DDRT",
             Self::Vencord => "Show Vencord",
             Self::Equicord => "Show Equicord",
         }
@@ -304,6 +307,7 @@ fn filter_plugins(
             StatusFilter::Enabled => state.enabled(def.id),
             StatusFilter::Disabled => !state.enabled(def.id),
             StatusFilter::New => is_new(def.id),
+            StatusFilter::Ddrt => def.origin == Origin::Ddrt,
             StatusFilter::Vencord => def.origin == Origin::Vencord,
             StatusFilter::Equicord => def.origin == Origin::Equicord,
         })
@@ -1205,7 +1209,7 @@ impl Root {
             }
         };
         let est_h = match kind {
-            FilterDropdown::Status => (StatusFilter::ALL.len() as f32 * 38. + 10.).min(276.),
+            FilterDropdown::Status => (StatusFilter::ALL.len() as f32 * 38. + 10.).min(320.),
             FilterDropdown::Tags => 248.,
         };
         let below = self.viewport.1 - f32::from(anchor.bottom()) - 12.;
@@ -1420,8 +1424,8 @@ impl Root {
                                 format!("Based on {}'s {}", def.origin.name(), def.source)
                             }),
                     )
-                    // Vencord's plugin modal names the original's authors; here they follow its source.
-                    .when(def.origin != Origin::Ddrt, |column| {
+                    // Show author attribution whenever authors differ from the default DDRT label.
+                    .when(def.origin != Origin::Ddrt || def.authors != ["DDRT"], |column| {
                         column.child(
                             div()
                                 .text_size(px(12.))
@@ -2524,6 +2528,10 @@ mod tests {
             only_new.iter().map(|d| d.id).collect::<Vec<_>>(),
             vec!["MessageClickActions"]
         );
+
+        let ddrt_only = filter_plugins(&state, "", StatusFilter::Ddrt, &[], |_| false);
+        assert!(ddrt_only.len() >= 7);
+        assert!(ddrt_only.iter().all(|d| d.origin == Origin::Ddrt));
 
         let equicord = filter_plugins(&state, "", StatusFilter::Equicord, &[], |_| false);
         assert!(!equicord.is_empty());

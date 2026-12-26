@@ -99,9 +99,11 @@ pub fn data_dir() -> Option<PathBuf> {
 }
 
 const LEGACY_MIGRATED_MARKER: &str = ".migrated_from_gravecord";
+static LEGACY_MIGRATION_PENDING: AtomicBool = AtomicBool::new(false);
 
-fn copy_missing_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
+fn copy_missing_tree(src: &Path, dst: &Path) -> std::io::Result<usize> {
     std::fs::create_dir_all(dst)?;
+    let mut copied = 0usize;
     for entry in std::fs::read_dir(src)? {
         let entry = entry?;
         let name = entry.file_name();
@@ -114,33 +116,38 @@ fn copy_missing_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
             continue;
         };
         if ft.is_dir() {
-            copy_missing_tree(&from, &to)?;
-        } else if ft.is_file() && !to.exists() {
-            let _ = std::fs::copy(&from, &to);
+            copied += copy_missing_tree(&from, &to)?;
+        } else if ft.is_file() && !to.exists() && std::fs::copy(&from, &to).is_ok() {
+            copied += 1;
         }
     }
-    Ok(())
+    Ok(copied)
 }
 
-fn migrate_legacy_data_dir_in(local_app_data: &Path, profile: Option<&str>) {
+fn migrate_legacy_data_dir_in(local_app_data: &Path, profile: Option<&str>) -> bool {
     let legacy_name = match profile {
         Some(p) => format!("gravecord-{p}"),
         None => "gravecord".to_owned(),
     };
     let legacy_dir = local_app_data.join(legacy_name);
     if !legacy_dir.is_dir() {
-        return;
+        return false;
     }
     let target_dir = local_app_data.join(folder(false, profile));
     let marker = target_dir.join(LEGACY_MIGRATED_MARKER);
     if marker.exists() {
-        return;
+        return false;
     }
-    if let Err(error) = copy_missing_tree(&legacy_dir, &target_dir) {
-        tracing::warn!(%error, "could not migrate legacy gravecord data folder");
-        return;
+    match copy_missing_tree(&legacy_dir, &target_dir) {
+        Ok(copied) => {
+            let _ = std::fs::write(&marker, b"1");
+            copied > 0
+        }
+        Err(error) => {
+            tracing::warn!(%error, "could not migrate legacy gravecord data folder");
+            false
+        }
     }
-    let _ = std::fs::write(&marker, b"1");
 }
 
 /// Copies settings, themes, and local caches once from legacy `%LOCALAPPDATA%\gravecord` into `%LOCALAPPDATA%\ddrt`
@@ -149,9 +156,16 @@ pub fn migrate_legacy_data_dir() {
     if cfg!(test) || is_capture_run() {
         return;
     }
-    if let Some(dir) = local_app_data() {
-        migrate_legacy_data_dir_in(&dir, dc_auth::credentials::profile());
+    if let Some(dir) = local_app_data()
+        && migrate_legacy_data_dir_in(&dir, dc_auth::credentials::profile())
+    {
+        LEGACY_MIGRATION_PENDING.store(true, Ordering::Release);
     }
+}
+
+/// Consumes the pending one-time notification flag when startup migrated a legacy profile folder.
+pub fn take_legacy_migration_notice() -> bool {
+    LEGACY_MIGRATION_PENDING.swap(false, Ordering::AcqRel)
 }
 
 /// Where the start cache and the picture cache live: the data folder, or in a capture build the folder
@@ -665,7 +679,7 @@ mod tests {
         std::fs::write(legacy.join("themes/legacy.theme.css"), "/* legacy */").unwrap();
         std::fs::write(target.join("storage.json"), r#"{"new":true}"#).unwrap();
 
-        migrate_legacy_data_dir_in(&base, None);
+        assert!(migrate_legacy_data_dir_in(&base, None));
 
         assert_eq!(
             std::fs::read_to_string(target.join("storage.json")).unwrap(),
@@ -679,7 +693,7 @@ mod tests {
 
         // Deleting a migrated file stays deleted on subsequent runs.
         std::fs::remove_file(target.join("themes/legacy.theme.css")).unwrap();
-        migrate_legacy_data_dir_in(&base, None);
+        assert!(!migrate_legacy_data_dir_in(&base, None));
         assert!(!target.join("themes/legacy.theme.css").exists());
 
         let _ = std::fs::remove_dir_all(&base);

@@ -58,7 +58,31 @@ fn stroke(tint: Rgba, ratio: f32) -> Div {
         .bg(tint)
 }
 
+pub(super) fn from_colors(
+    rail: Rgba,
+    channels: Rgba,
+    chat: Rgba,
+    accent: Rgba,
+    text: Rgba,
+    standalone: bool,
+) -> Div {
+    render_palette(
+        Palette {
+            rail,
+            channels,
+            chat,
+            accent,
+            text,
+        },
+        standalone,
+    )
+}
+
 pub(super) fn sample(id: &str, standalone: bool) -> Div {
+    render_palette(palette(id), standalone)
+}
+
+fn render_palette(palette: Palette, standalone: bool) -> Div {
     let bottom = px(if standalone { 10. } else { 0. });
     let Palette {
         rail,
@@ -66,7 +90,7 @@ pub(super) fn sample(id: &str, standalone: bool) -> Div {
         chat,
         accent,
         text,
-    } = palette(id);
+    } = palette;
     let dot = |size, tint: Rgba| div().flex_none().size(px(size)).rounded_full().bg(tint);
     let line = |ratio: f32, active: bool| {
         let tint = if active { accent } else { text.opacity(0.33) };

@@ -3045,6 +3045,20 @@ impl Root {
         last_channel::stop_recording();
         // The background updater reaches this session's window through the same channel as the tray.
         crate::updater::attach(updates.clone());
+        if crate::storage::take_legacy_migration_notice() {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(600))
+                    .await;
+                let _ = this.update(cx, |this, cx| {
+                    this.show_success_toast(
+                        "Migrated settings and themes from previous profile".to_owned(),
+                        cx,
+                    );
+                });
+            })
+            .detach();
+        }
         let voice = settings::VoiceState::restore();
         let mut setting_choices = voice.choices();
         setting_choices.extend(settings::prefs::restore());

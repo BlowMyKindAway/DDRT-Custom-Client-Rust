@@ -510,7 +510,7 @@ fn ensure_loaded_locked(rt: &mut ThemeRuntime) {
         let _ = copy_missing_bundled_themes_locked();
         crate::storage::set("ddrt_bundled_themes_v1", serde_json::json!(true));
     }
-    rescan_local_locked(&mut rt);
+    rescan_local_locked(rt);
     sync_flags_locked(rt);
 }
 
@@ -808,6 +808,22 @@ pub fn toggle_local_theme(filename: &str, enable: bool) {
     }
     persist_locked(&rt);
     bump_generation_locked(&mut rt);
+}
+
+pub fn disable_all_local_themes() -> usize {
+    let mut rt = lock_rt();
+    ensure_loaded_locked(&mut rt);
+    let cleared = rt.config.enabled_files.len();
+    if cleared == 0 {
+        return 0;
+    }
+    rt.config.enabled_files.clear();
+    for item in rt.local_themes.iter_mut() {
+        item.enabled = false;
+    }
+    persist_locked(&rt);
+    bump_generation_locked(&mut rt);
+    cleared
 }
 
 /// Reject a bad line before replacing any of the user's working links.
