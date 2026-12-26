@@ -116,7 +116,7 @@ pub(super) enum Page {
     /// (`plugin_hooks/experiments.rs`).
     Experiments,
     /// The DDRT Settings group (`tester.rs`, `mods.rs`, `themes.rs`, `backup_page`).
-    Gravecord,
+    Ddrt,
     Plugins,
     Themes,
     BackupRestore,
@@ -163,7 +163,7 @@ impl Entry {
     }
 
     fn icon_path(&self) -> SharedString {
-        if self.page == Page::Gravecord {
+        if self.page == Page::Ddrt {
             SharedString::from("icons/sb_discord.svg")
         } else {
             SharedString::from(format!("icons/settings_{}.svg", self.icon))
@@ -258,10 +258,10 @@ const SECTIONS: &[(Option<&str>, &[Entry])] = &[
 ];
 
 /// The DDRT Settings group matching Vencord Settings layout: DDRT, Plugins, Themes, and Backup & Restore.
-const GRAVECORD_SECTION: (Option<&str>, &[Entry]) = (
+const DDRT_SECTION: (Option<&str>, &[Entry]) = (
     Some("DDRT Settings"),
     &[
-        entry(Page::Gravecord, "DDRT", "gravecord"),
+        entry(Page::Ddrt, "DDRT", "ddrt"),
         entry(Page::Plugins, "Plugins", "plugins"),
         entry(Page::Themes, "Themes", "appearance"),
         entry(Page::BackupRestore, "Backup & Restore", "developer"),
@@ -281,7 +281,7 @@ fn sections() -> impl Iterator<Item = &'static (Option<&'static str>, &'static [
     let (middle, tail) = rest.split_at(rest.len() - 1);
     account_head
         .iter()
-        .chain(std::iter::once(&GRAVECORD_SECTION))
+        .chain(std::iter::once(&DDRT_SECTION))
         .chain(middle.iter())
         // Always expose Staff Only / Experiments for DDRT parity with Discord Phoenix.
         .chain(std::iter::once(&STAFF_SECTION))
@@ -1282,9 +1282,9 @@ impl Root {
     pub(super) fn open_settings_section(&mut self, label: &str, cx: &mut Context<Self>) {
         self.open_settings(cx);
         let (page, subpage) = match label {
-            "Updates" => (Some(Page::Gravecord), None),
+            "Updates" => (Some(Page::Ddrt), None),
             "Report a Bug" | "Report a bug" => {
-                (Some(Page::Gravecord), Some(actions::Subpage::ReportBug))
+                (Some(Page::Ddrt), Some(actions::Subpage::ReportBug))
             }
             "Backup & Restore" => (Some(Page::Plugins), Some(actions::Subpage::BackupRestore)),
             _ => (
@@ -1303,7 +1303,7 @@ impl Root {
                 self.plugins_scroll_to_top();
             }
         }
-        self.sync_gravecord_memory_timer(motion::window_visible(), cx);
+        self.sync_ddrt_memory_timer(motion::window_visible(), cx);
         cx.notify();
     }
 
@@ -1334,7 +1334,7 @@ impl Root {
                 PENDING_SCROLL.set(anchor.key);
             }
         }
-        self.sync_gravecord_memory_timer(motion::window_visible(), cx);
+        self.sync_ddrt_memory_timer(motion::window_visible(), cx);
         cx.notify();
     }
 
@@ -1343,8 +1343,8 @@ impl Root {
     pub(crate) fn open_settings_page(&mut self, slug: &str, cx: &mut Context<Self>) {
         self.open_settings(cx);
         let (page, subpage) = match slug {
-            "updates" => (Some(Page::Gravecord), None),
-            "report-a-bug" => (Some(Page::Gravecord), Some(actions::Subpage::ReportBug)),
+            "updates" => (Some(Page::Ddrt), None),
+            "report-a-bug" => (Some(Page::Ddrt), Some(actions::Subpage::ReportBug)),
             "backup-restore" | "backup" => {
                 (Some(Page::Plugins), Some(actions::Subpage::BackupRestore))
             }
@@ -1364,7 +1364,7 @@ impl Root {
                 self.plugins_scroll_to_top();
             }
         }
-        self.sync_gravecord_memory_timer(motion::window_visible(), cx);
+        self.sync_ddrt_memory_timer(motion::window_visible(), cx);
         cx.notify();
     }
 
@@ -1379,7 +1379,7 @@ impl Root {
             open.content.set_offset(point(px(0.), px(0.)));
         }
         self.settings_extra.subpage = Some(subpage);
-        self.sync_gravecord_memory_timer(motion::window_visible(), cx);
+        self.sync_ddrt_memory_timer(motion::window_visible(), cx);
         cx.notify();
     }
 
@@ -1392,7 +1392,7 @@ impl Root {
         ) {
             open.content.set_offset(offset);
         }
-        self.sync_gravecord_memory_timer(motion::window_visible(), cx);
+        self.sync_ddrt_memory_timer(motion::window_visible(), cx);
         cx.notify();
     }
 
@@ -1439,7 +1439,7 @@ impl Root {
     fn settings_nav_clicked(&mut self, page: Page, icon: &'static str) {
         self.settings_extra.panel = None;
         self.settings_extra.subpage = None;
-        if page != Page::Gravecord {
+        if page != Page::Ddrt {
             self.settings_extra.memory.stop();
         }
         if page != Page::Accessibility {
@@ -1647,7 +1647,7 @@ impl Root {
                 this.logout_confirm = true;
             } else {
                 this.settings_nav_clicked(page, nav_id);
-                this.sync_gravecord_memory_timer(motion::window_visible(), cx);
+                this.sync_ddrt_memory_timer(motion::window_visible(), cx);
             }
             cx.notify();
         }))
@@ -2968,12 +2968,12 @@ impl Root {
         let nested_subpage = self.settings_extra.subpage.filter(|subpage| {
             matches!(
                 (page, subpage),
-                (Page::Gravecord, actions::Subpage::ReportBug)
+                (Page::Ddrt, actions::Subpage::ReportBug)
                     | (Page::Plugins, actions::Subpage::BackupRestore)
             )
         });
         let has_nested = nested_account.is_some() || nested_subpage.is_some();
-        self.sync_gravecord_memory_timer(motion::window_visible(), cx);
+        self.sync_ddrt_memory_timer(motion::window_visible(), cx);
         let full = viewport_width <= FULL_WINDOW_MODAL;
         let body_area: AnyElement = if page == Page::Plugins && nested_subpage.is_none() {
             div()
@@ -3007,9 +3007,9 @@ impl Root {
                 Page::Clips => self.clips_page(window, cx),
                 // Not in the pinned client: Experiments (`plugin_hooks/experiments.rs`).
                 Page::Experiments => self.experiments_page(cx),
-                Page::Gravecord => match nested_subpage {
+                Page::Ddrt => match nested_subpage {
                     Some(actions::Subpage::ReportBug) => self.report_bug_page(cx),
-                    _ => self.gravecord_page(cx),
+                    _ => self.ddrt_page(cx),
                 },
                 Page::Plugins => match nested_subpage {
                     Some(actions::Subpage::BackupRestore) => self.backup_page(cx),
@@ -3911,7 +3911,7 @@ mod scroll_tests {
         let mut seen = std::collections::HashSet::new();
         for (_, entries) in SECTIONS
             .iter()
-            .chain(std::iter::once(&GRAVECORD_SECTION))
+            .chain(std::iter::once(&DDRT_SECTION))
             .chain(std::iter::once(&STAFF_SECTION))
         {
             for entry in *entries {
@@ -3926,15 +3926,15 @@ mod scroll_tests {
     }
 
     #[test]
-    fn gravecord_section_has_three_entries() {
-        assert_eq!(GRAVECORD_SECTION.0, Some("DDRT Settings"));
-        let labels: Vec<&str> = GRAVECORD_SECTION.1.iter().map(|e| e.label).collect();
-        let pages: Vec<Page> = GRAVECORD_SECTION.1.iter().map(|e| e.page).collect();
+    fn ddrt_section_has_three_entries() {
+        assert_eq!(DDRT_SECTION.0, Some("DDRT Settings"));
+        let labels: Vec<&str> = DDRT_SECTION.1.iter().map(|e| e.label).collect();
+        let pages: Vec<Page> = DDRT_SECTION.1.iter().map(|e| e.page).collect();
         assert_eq!(labels, vec!["DDRT", "Plugins", "Themes", "Backup & Restore"]);
         assert_eq!(
             pages,
             vec![
-                Page::Gravecord,
+                Page::Ddrt,
                 Page::Plugins,
                 Page::Themes,
                 Page::BackupRestore
@@ -3944,7 +3944,7 @@ mod scroll_tests {
 }
 
 #[cfg(all(test, feature = "capture"))]
-mod gravecord_gpui_tests {
+mod ddrt_gpui_tests {
     use super::*;
 
     #[test]
@@ -3987,11 +3987,11 @@ mod gravecord_gpui_tests {
 
         root.update_in(cx, |root, _, cx| {
             motion::set_window_visible(true);
-            root.open_settings_page("gravecord", cx);
+            root.open_settings_page("ddrt", cx);
             assert!(
                 root.settings
                     .as_ref()
-                    .is_some_and(|open| open.page == Page::Gravecord)
+                    .is_some_and(|open| open.page == Page::Ddrt)
             );
             let supported = crate::mem_report::private_working_set().is_some();
             assert_eq!(root.settings_extra.memory.is_running(), supported);
@@ -4007,10 +4007,10 @@ mod gravecord_gpui_tests {
 
             // Hiding the window stops the refresh; showing resumes it.
             motion::set_window_visible(false);
-            root.sync_gravecord_memory_timer(false, cx);
+            root.sync_ddrt_memory_timer(false, cx);
             assert!(!root.settings_extra.memory.is_running());
             motion::set_window_visible(true);
-            root.sync_gravecord_memory_timer(true, cx);
+            root.sync_ddrt_memory_timer(true, cx);
             assert_eq!(root.settings_extra.memory.is_running(), supported);
 
             // Switching to another page stops the refresh.
@@ -4035,10 +4035,10 @@ mod gravecord_gpui_tests {
         root.update_in(cx, |root, _, cx| {
             motion::set_window_visible(false);
             root.open_settings_section("Report a Bug", cx);
-            assert_eq!(root.settings.as_ref().map(|o| o.page), Some(Page::Gravecord));
+            assert_eq!(root.settings.as_ref().map(|o| o.page), Some(Page::Ddrt));
             assert_eq!(root.settings_extra.subpage, Some(actions::Subpage::ReportBug));
             root.settings_escape(cx);
-            assert_eq!(root.settings.as_ref().map(|o| o.page), Some(Page::Gravecord));
+            assert_eq!(root.settings.as_ref().map(|o| o.page), Some(Page::Ddrt));
             assert_eq!(root.settings_extra.subpage, None);
             root.settings_escape(cx);
             assert!(root.settings.is_none());
@@ -4054,11 +4054,11 @@ mod gravecord_gpui_tests {
             assert_eq!(root.settings_extra.subpage, None);
 
             root.open_settings_page("updates", cx);
-            assert_eq!(root.settings.as_ref().map(|o| o.page), Some(Page::Gravecord));
+            assert_eq!(root.settings.as_ref().map(|o| o.page), Some(Page::Ddrt));
             assert_eq!(root.settings_extra.subpage, None);
 
             root.open_settings_page("report-a-bug", cx);
-            assert_eq!(root.settings.as_ref().map(|o| o.page), Some(Page::Gravecord));
+            assert_eq!(root.settings.as_ref().map(|o| o.page), Some(Page::Ddrt));
             assert_eq!(root.settings_extra.subpage, Some(actions::Subpage::ReportBug));
 
             root.open_settings_page("backup-restore", cx);

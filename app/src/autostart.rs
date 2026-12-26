@@ -46,7 +46,7 @@ impl Entry {
     }
 
     /// The XDG autostart folder (`$XDG_CONFIG_HOME/autostart`, else `~/.config/autostart`); the entry is
-    /// `gravecord.desktop` in it.
+    /// `ddrt.desktop` in it.
     #[cfg(unix)]
     pub fn real() -> Self {
         let config = std::env::var_os("XDG_CONFIG_HOME")
@@ -66,30 +66,30 @@ impl Entry {
     #[cfg(all(test, unix))]
     fn scratch(tag: &str) -> Self {
         let dir = std::env::temp_dir()
-            .join(format!("gravecord-test-{tag}-{}", std::process::id()))
+            .join(format!("ddrt-test-{tag}-{}", std::process::id()))
             .to_string_lossy()
             .into_owned();
         Self {
             run_key: dir.clone(),
             approved_key: dir,
-            name: "gravecord-test-value".to_owned(),
+            name: "ddrt-test-value".to_owned(),
         }
     }
 
     /// A key tree of its own under `HKCU\Software`, for tests.
     #[cfg(all(test, not(unix)))]
     fn scratch(tag: &str) -> Self {
-        let root = format!(r"Software\gravecord-test-{tag}-{}", std::process::id());
+        let root = format!(r"Software\ddrt-test-{tag}-{}", std::process::id());
         Self {
             run_key: format!(r"{root}\Run"),
             approved_key: format!(r"{root}\Approved"),
-            name: "gravecord-test-value".to_owned(),
+            name: "ddrt-test-value".to_owned(),
         }
     }
 }
 
 /// Whether this process may write the real Run value: never from a capture run, nor from a separate profile
-/// (`GRAVECORD_PROFILE`), whose exe is not the installed one.
+/// (`DDRT_PROFILE`), whose exe is not the installed one.
 pub fn allowed(capture: bool) -> bool {
     !capture && !crate::storage::is_profile_run()
 }
@@ -292,7 +292,7 @@ mod registry {
             "[Desktop Entry]\nType=Application\nExec={command}\nHidden=false\nNoDisplay=false\n\
              Name={VALUE_NAME}\nIcon={}\nComment=Text and voice chat for gamers.\n\
              X-GNOME-Autostart-enabled=true\n",
-            exe_dir.join("gravecord.png").display()
+            exe_dir.join("ddrt.png").display()
         )
     }
 
@@ -568,20 +568,20 @@ mod tests {
 
     #[test]
     fn the_command_quotes_the_exe_and_carries_the_official_arguments() {
-        let exe = Path::new(r"C:\Program Files\gravecord\gravecord.exe");
+        let exe = Path::new(r"C:\Program Files\DDRT\ddrt.exe");
         assert_eq!(
             command_line(exe, false),
-            r#""C:\Program Files\gravecord\gravecord.exe" --start-inactive"#
+            r#""C:\Program Files\DDRT\ddrt.exe" --start-inactive"#
         );
         assert_eq!(
             command_line(exe, true),
-            r#""C:\Program Files\gravecord\gravecord.exe" --start-inactive --start-minimized"#
+            r#""C:\Program Files\DDRT\ddrt.exe" --start-inactive --start-minimized"#
         );
     }
 
     #[test]
-    fn the_real_value_is_gravecords_own_and_never_discords() {
-        assert_eq!(Entry::real().name, "gravecord");
+    fn the_real_value_is_ddrts_own_and_never_discords() {
+        assert_eq!(Entry::real().name, "DDRT");
         assert!(!Entry::real().name.to_lowercase().contains("discord"));
     }
 
@@ -618,7 +618,7 @@ mod tests {
     #[test]
     fn install_reads_back_and_uninstall_removes_on_a_scratch_key() {
         let (entry, _cleanup) = scratch("roundtrip");
-        let exe = Path::new(r"C:\scratch\gravecord.exe");
+        let exe = Path::new(r"C:\scratch\ddrt.exe");
         assert!(!is_installed(&entry));
         install(&entry, exe, false).unwrap();
         assert!(is_installed(&entry));
@@ -641,11 +641,11 @@ mod tests {
     #[test]
     fn a_value_removed_by_hand_reads_as_off_and_refresh_never_creates_one() {
         let (entry, _cleanup) = scratch("refresh");
-        let exe = Path::new(r"C:\scratch\gravecord.exe");
+        let exe = Path::new(r"C:\scratch\ddrt.exe");
         refresh(&entry, exe, false);
         assert!(!is_installed(&entry));
         install(&entry, exe, false).unwrap();
-        let moved = Path::new(r"D:\moved\gravecord.exe");
+        let moved = Path::new(r"D:\moved\ddrt.exe");
         refresh(&entry, moved, true);
         assert_eq!(
             registry::run_value(&entry).as_deref(),
@@ -660,7 +660,7 @@ mod tests {
     #[test]
     fn an_entry_switched_off_in_startup_apps_reads_as_off_until_installed_again() {
         let (entry, _cleanup) = scratch("approved");
-        let exe = Path::new(r"C:\scratch\gravecord.exe");
+        let exe = Path::new(r"C:\scratch\ddrt.exe");
         install(&entry, exe, false).unwrap();
         // Windows' Startup Apps page writes 03 when the user turns an entry off.
         let key = registry::create(&entry.approved_key).unwrap();
@@ -688,13 +688,13 @@ mod tests {
     #[test]
     fn the_autostart_file_reads_back_and_a_switched_off_entry_reads_as_off() {
         let (entry, _cleanup) = scratch("desktop");
-        let exe = Path::new("/opt/gravecord/gravecord");
+        let exe = Path::new("/opt/ddrt/ddrt");
         assert!(!is_installed(&entry));
         install(&entry, exe, true).unwrap();
         assert!(is_installed(&entry));
         assert_eq!(
             registry::run_value(&entry).as_deref(),
-            Some("\"/opt/gravecord/gravecord\" --start-inactive --start-minimized")
+            Some("\"/opt/ddrt/ddrt\" --start-inactive --start-minimized")
         );
         let file = Path::new(&entry.run_key).join(format!("{}.desktop", entry.name));
         let text = std::fs::read_to_string(&file).unwrap();

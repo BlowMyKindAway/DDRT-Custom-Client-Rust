@@ -1056,13 +1056,13 @@ Every setting of each original (`definePluginSettings`), its type and default th
 | FavoriteAnything | `localThumbnails` | BOOLEAN | `false` | ported |
 | FileUpload | `serviceType` | SELECT | `` | ported |
 | FileUpload | `serviceUrl` | STRING | `""` | ported |
-| FileUpload | `ziplineToken` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`gravecord-plugins` / `file-upload-ziplineToken`), never stored in plain-text settings. |
+| FileUpload | `ziplineToken` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`ddrt-plugins` / `file-upload-ziplineToken`), never stored in plain-text settings. |
 | FileUpload | `ziplineStripExtension` | BOOLEAN | `false` | ported |
 | FileUpload | `ziplineOriginalName` | BOOLEAN | `false` | ported |
 | FileUpload | `folderId` | STRING | `""` | ported |
-| FileUpload | `ezHostKey` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`gravecord-plugins` / `file-upload-ezHostKey`), never stored in plain-text settings. |
-| FileUpload | `nestToken` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`gravecord-plugins` / `file-upload-nestToken`), never stored in plain-text settings. |
-| FileUpload | `encryptingHostKey` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`gravecord-plugins` / `file-upload-encryptingHostKey`), never stored in plain-text settings. |
+| FileUpload | `ezHostKey` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`ddrt-plugins` / `file-upload-ezHostKey`), never stored in plain-text settings. |
+| FileUpload | `nestToken` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`ddrt-plugins` / `file-upload-nestToken`), never stored in plain-text settings. |
+| FileUpload | `encryptingHostKey` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`ddrt-plugins` / `file-upload-encryptingHostKey`), never stored in plain-text settings. |
 | FileUpload | `encryptingHostUrlStyle` | SELECT | `"query"` | ported |
 | FileUpload | `encryptingHostDomains` | STRING | `"[\"offensive\"]"` | ported |
 | FileUpload | `encryptingHostTitle` | STRING | `""` | ported |
@@ -1071,25 +1071,25 @@ Every setting of each original (`definePluginSettings`), its type and default th
 | FileUpload | `s3Endpoint` | STRING | `""` | ported |
 | FileUpload | `s3Bucket` | STRING | `""` | ported |
 | FileUpload | `s3Region` | STRING | `"auto"` | ported |
-| FileUpload | `s3AccessKeyId` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`gravecord-plugins` / `file-upload-s3AccessKeyId`), never stored in plain-text settings. |
-| FileUpload | `s3SecretAccessKey` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`gravecord-plugins` / `file-upload-s3SecretAccessKey`), never stored in plain-text settings. |
-| FileUpload | `s3SessionToken` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`gravecord-plugins` / `file-upload-s3SessionToken`), never stored in plain-text settings. |
+| FileUpload | `s3AccessKeyId` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`ddrt-plugins` / `file-upload-s3AccessKeyId`), never stored in plain-text settings. |
+| FileUpload | `s3SecretAccessKey` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`ddrt-plugins` / `file-upload-s3SecretAccessKey`), never stored in plain-text settings. |
+| FileUpload | `s3SessionToken` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`ddrt-plugins` / `file-upload-s3SessionToken`), never stored in plain-text settings. |
 | FileUpload | `s3PublicUrl` | STRING | `""` | ported |
 | FileUpload | `s3Prefix` | STRING | `""` | ported |
 | FileUpload | `s3ForcePathStyle` | BOOLEAN | `true` | ported |
 | FileUpload | `litterboxExpiry` | SELECT | `"24h"` | ported |
-| FileUpload | `catboxUserhash` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`gravecord-plugins` / `file-upload-catboxUserhash`), never stored in plain-text settings. |
-| FileUpload | `sharexConfig` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`gravecord-plugins` / `file-upload-sharexConfig`), never stored in plain-text settings. |
+| FileUpload | `catboxUserhash` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`ddrt-plugins` / `file-upload-catboxUserhash`), never stored in plain-text settings. |
+| FileUpload | `sharexConfig` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`ddrt-plugins` / `file-upload-sharexConfig`), never stored in plain-text settings. |
 | FileUpload | `disableFallbacks` | BOOLEAN | `false` | ported |
 | FileUpload | `autoSend` | BOOLEAN | `false` | ported |
 | FileUpload | `autoFormat` | BOOLEAN | `false` | ported |
 | FileUpload | `bypassDiscordUpload` | BOOLEAN | `true` | ported |
 | FileUpload | `bypassDiscordUploadOnlyOverLimit` | BOOLEAN | `true` | ported |
 | FileUpload | `customDiscordFileSizeLimitMB` | NUMBER | `0` | ported |
-| FileUpload | `gofileToken` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`gravecord-plugins` / `file-upload-gofileToken`), never stored in plain-text settings. |
+| FileUpload | `gofileToken` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`ddrt-plugins` / `file-upload-gofileToken`), never stored in plain-text settings. |
 | FileUpload | `fallbackOrder` | STRING | `defaultFallbackOrder` | ported |
-| FileUpload | `pixelVaultKey` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`gravecord-plugins` / `file-upload-pixelVaultKey`), never stored in plain-text settings. |
-| FileUpload | `pixelDrainKey` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`gravecord-plugins` / `file-upload-pixelDrainKey`), never stored in plain-text settings. |
+| FileUpload | `pixelVaultKey` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`ddrt-plugins` / `file-upload-pixelVaultKey`), never stored in plain-text settings. |
+| FileUpload | `pixelDrainKey` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`ddrt-plugins` / `file-upload-pixelDrainKey`), never stored in plain-text settings. |
 | FileUpload | `uploadTimeoutMs` | NUMBER | `300000` | ported |
 | FileUpload | `stripQueryParams` | BOOLEAN | `false` | ported |
 | FileUpload | `embedProxyEnabled` | BOOLEAN | `false` | ported |
@@ -1101,7 +1101,7 @@ Every setting of each original (`definePluginSettings`), its type and default th
 | FileUpload | `autoUploadPastedFiles` | BOOLEAN | `false` | ported |
 | FileUpload | `webdavUrl` | STRING | `""` | ported |
 | FileUpload | `webdavUsername` | STRING | `""` | ported |
-| FileUpload | `webdavPassword` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`gravecord-plugins` / `file-upload-webdavPassword`), never stored in plain-text settings. |
+| FileUpload | `webdavPassword` | STRING | `""` | not ported: kept in Windows Credential Manager via `dc-auth::credentials::Store` (`ddrt-plugins` / `file-upload-webdavPassword`), never stored in plain-text settings. |
 | FileUpload | `webdavDirectory` | STRING | `""` | ported |
 | FileUpload | `webdavServerType` | SELECT | `"nextcloud"` | ported |
 | FileUpload | `webdavShareType` | SELECT | `"share-page"` | ported |

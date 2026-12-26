@@ -359,8 +359,8 @@ fn number_value(number: f64) -> Value {
 pub(crate) enum Origin {
     Vencord,
     Equicord,
-    /// Written for gravecord, not a port.
-    Gravecord,
+    /// Written for DDRT, not a port.
+    Ddrt,
 }
 
 impl Origin {
@@ -368,7 +368,7 @@ impl Origin {
         match self {
             Origin::Vencord => "Vencord",
             Origin::Equicord => "Equicord",
-            Origin::Gravecord => "gravecord",
+            Origin::Ddrt => "DDRT",
         }
     }
 }
@@ -1753,7 +1753,7 @@ pub(crate) const DEFS: &[Def] = &[
     Def {
         id: "AutoJumpToMessage",
         name: "AutoJumpToMessage",
-        description: "Switches to the channel of a new message notification, even while gravecord is in the background.",
+        description: "Switches to the channel of a new message notification, even while DDRT is in the background.",
         origin: Origin::Equicord,
         source: "src/equicordplugins/autoJumpToMessage/index.ts",
         authors: &["k304"],
@@ -1761,7 +1761,7 @@ pub(crate) const DEFS: &[Def] = &[
         settings: &[Setting {
             key: "onlyWhenUnfocused",
             label: "Only When Unfocused",
-            description: "Only switch while gravecord is in the background. Disable the plugin to stop automatic switching.",
+            description: "Only switch while DDRT is in the background. Disable the plugin to stop automatic switching.",
             kind: Kind::Switch { default: true },
         }],
     },
@@ -9176,9 +9176,9 @@ pub(crate) const DEFS: &[Def] = &[
         id: "PasscodeLock",
         name: "PasscodeLock",
         description: "Asks for a 6 digit PIN before the app can be seen or used: at the start, from a lock button in the title bar, with /lock, and after a while without input. Calls keep running and notifications say only that something arrived. It hides the app from someone at your PC and does not encrypt anything on the disk. Forgot the PIN? Sign out on the lock screen, which removes the PIN and every account saved here, and sign in again.",
-        origin: Origin::Gravecord,
+        origin: Origin::Ddrt,
         source: "",
-        authors: &["gravecord"],
+        authors: &["DDRT"],
         default_on: false,
         settings: &[
             Setting {
@@ -9997,7 +9997,7 @@ pub(crate) const DEFS: &[Def] = &[
                 label: "Watermark",
                 description: "Custom watermark text (max 32 characters)",
                 kind: Kind::Text {
-                    default: "Made with Gravecord",
+                    default: "Made with DDRT",
                     max_len: 32,
                 },
             },

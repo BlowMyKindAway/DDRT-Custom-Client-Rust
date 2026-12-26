@@ -1080,13 +1080,13 @@ fn note_image_timing(
     }
 }
 
-/// Capture runs only: `GRAVECORD_IMAGE_FAIL_FIRST=<key prefix>=<count>` makes the first `count` downloads of each
+/// Capture runs only: `DDRT_IMAGE_FAIL_FIRST=<key prefix>=<count>` makes the first `count` downloads of each
 /// matching picture fail, to reproduce a transport error that the retry has to survive.
 #[cfg(feature = "capture")]
 fn injected_image_failure(key: &str) -> bool {
     static SEEN: std::sync::Mutex<Option<std::collections::HashMap<String, u32>>> =
         std::sync::Mutex::new(None);
-    let Ok(spec) = std::env::var("GRAVECORD_IMAGE_FAIL_FIRST") else {
+    let Ok(spec) = std::env::var("DDRT_IMAGE_FAIL_FIRST") else {
         return false;
     };
     let Some((prefix, count)) = spec.rsplit_once('=') else {
@@ -1223,11 +1223,11 @@ fn http_status(error: &dc_http::Error) -> u16 {
     }
 }
 
-/// Capture runs only: `GRAVECORD_IMAGE_FAIL_STATUS=<status>` gives the injected failures that HTTP status (0, a
+/// Capture runs only: `DDRT_IMAGE_FAIL_STATUS=<status>` gives the injected failures that HTTP status (0, a
 /// transport error, when unset).
 #[cfg(feature = "capture")]
 fn injected_image_status() -> u16 {
-    std::env::var("GRAVECORD_IMAGE_FAIL_STATUS")
+    std::env::var("DDRT_IMAGE_FAIL_STATUS")
         .ok()
         .and_then(|status| status.parse().ok())
         .unwrap_or(0)
@@ -1587,7 +1587,7 @@ fn friend_cloud_png(
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |time| time.as_millis());
-    let dir = std::env::temp_dir().join(format!("gravecord-friendcloud-{stamp}"));
+    let dir = std::env::temp_dir().join(format!("ddrt-friendcloud-{stamp}"));
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join("affinities-cloud.png");
     std::fs::write(&path, png).ok()?;
@@ -1717,7 +1717,7 @@ fn account_route(route: &str) -> bool {
         || path == "/hub-waitlist/signup"
 }
 
-/// What an inert run (`GRAVECORD_INERT=1`, capture feature) does with a request from the UI.
+/// What an inert run (`DDRT_INERT=1`, capture feature) does with a request from the UI.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Inert {
     Allow,
@@ -2075,7 +2075,7 @@ pub(crate) fn inert_refuses(request: &Request, updates: &mpsc::UnboundedSender<U
 }
 
 /// A harness run (the `capture` feature, or `--capture`) never writes to the account by accident: such a request is
-/// refused here, whatever the caller checked, unless the run says `GRAVECORD_ALLOW_ACCOUNT_WRITE=1`. A settings write
+/// refused here, whatever the caller checked, unless the run says `DDRT_ALLOW_ACCOUNT_WRITE=1`. A settings write
 /// with no settings in it is refused in every build: the server would replace the whole message with nothing.
 fn account_write_refused(
     capture: bool,
@@ -2093,7 +2093,7 @@ fn account_write_refused(
 }
 
 /// A harness run never rings anyone's device: `POST /channels/<id>/call/ring` and `.../call/stop-ringing` are
-/// refused here, whatever the caller checked, unless the environment says `GRAVECORD_ALLOW_RING=1`.
+/// refused here, whatever the caller checked, unless the environment says `DDRT_ALLOW_RING=1`.
 fn ring_refused(capture: bool, allowed: bool, method: &reqwest::Method, route: &str) -> bool {
     if !capture || allowed || method == reqwest::Method::GET {
         return false;
@@ -2103,7 +2103,7 @@ fn ring_refused(capture: bool, allowed: bool, method: &reqwest::Method, route: &
 }
 
 fn refuses_ring(method: &reqwest::Method, route: &str) -> bool {
-    let allowed = std::env::var("GRAVECORD_ALLOW_RING").as_deref() == Ok("1");
+    let allowed = std::env::var("DDRT_ALLOW_RING").as_deref() == Ok("1");
     ring_refused(crate::storage::is_capture_run(), allowed, method, route)
 }
 
@@ -2114,7 +2114,7 @@ pub(crate) fn refuses_in_capture(method: &reqwest::Method, route: &str) -> bool 
 }
 
 fn refuses_account_write(method: &reqwest::Method, route: &str, body: Option<&Value>) -> bool {
-    let allowed = std::env::var("GRAVECORD_ALLOW_ACCOUNT_WRITE").as_deref() == Ok("1");
+    let allowed = std::env::var("DDRT_ALLOW_ACCOUNT_WRITE").as_deref() == Ok("1");
     account_write_refused(
         crate::storage::is_capture_run(),
         allowed,
@@ -2765,7 +2765,7 @@ fn read_pack_cells_batch(
 }
 
 /// Whether the sheets' cells are kept as a pack on disk, beside the disk cache the sheets themselves are read from (a
-/// perf run can measure without it: `GRAVECORD_PERF_LEGACY=cells`).
+/// perf run can measure without it: `DDRT_PERF_LEGACY=cells`).
 pub(crate) fn keeps_cell_packs() -> bool {
     #[cfg(feature = "capture")]
     if crate::perf::legacy("cells") {
@@ -7794,7 +7794,7 @@ async fn send_xsoverlay(prefer_udp: bool, ws_port: u16, payload: String) {
         }
         return;
     }
-    let url = format!("ws://127.0.0.1:{ws_port}/?client=gravecord");
+    let url = format!("ws://127.0.0.1:{ws_port}/?client=ddrt");
     let _ = tokio::time::timeout(std::time::Duration::from_secs(2), async move {
         use futures_util::SinkExt as _;
         if let Ok((mut stream, _)) = tokio_tungstenite::connect_async(&url).await {
@@ -8556,7 +8556,7 @@ mod tests {
         assert_eq!(fetched, *picture);
 
         let dir = std::env::temp_dir().join(format!(
-            "gravecord-net-no-eoi-{}-{}",
+            "ddrt-net-no-eoi-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::SystemTime::UNIX_EPOCH)
@@ -9880,10 +9880,10 @@ mod sheet_tests {
         }
     }
 
-    /// The real sheets, when `GRAVECORD_TEST_SHEETS` names their files (`;` between them, each `path,count,columns`).
+    /// The real sheets, when `DDRT_TEST_SHEETS` names their files (`;` between them, each `path,count,columns`).
     #[test]
     fn the_emoji_sheets_cut_as_before() {
-        let Ok(list) = std::env::var("GRAVECORD_TEST_SHEETS") else {
+        let Ok(list) = std::env::var("DDRT_TEST_SHEETS") else {
             return;
         };
         for item in list.split(';').filter(|item| !item.is_empty()) {

@@ -1,46 +1,45 @@
 <div align="center">
 
-# gravecord
+# DDRT (discord developer rusttool)
 
-<img src="docs/media/icon.svg" alt="gravecord icon" width="128" height="128">
+<img src="docs/media/icon.svg" alt="DDRT icon" width="128" height="128">
 
-**The Discord desktop client, rebuilt as a native Windows app in Rust.**<br>
-No Electron and no browser engine behind the interface. It looks and behaves like the official client, and it ships with 328 Vencord and Equicord plugins built in.
+**Native Discord desktop client rebuilt in Rust + GPUI — zero Electron, zero Chromium, 336 built-in Rust plugins.**<br>
+Built for Discord Phoenix UI parity with Vencord-style Settings and native Rust plugins compiled straight into the client.
 
-<a href="https://github.com/LoreanXavier/gravecord/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-5865F2?style=for-the-badge&logo=windows&logoColor=white" alt="Download gravecord for Windows"></a>
-<a href="https://www.patreon.com/loreanxavier"><img src="https://img.shields.io/badge/Support%20gravecord%20on%20Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Support gravecord on Patreon"></a>
-<a href="https://discord.gg/8UV9SQTtAB"><img src="https://img.shields.io/badge/Join%20the%20Discord%20server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the official gravecord Discord server"></a>
+<a href="https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/releases/latest"><img src="https://img.shields.io/badge/Download%20DDRT%20for%20Windows-5865F2?style=for-the-badge&logo=windows&logoColor=white" alt="Download DDRT for Windows"></a>
+<a href="https://discord.gg/3fb9Q7ucSN"><img src="https://img.shields.io/badge/Join%20𝔛𝔭𝔩𝔬𝔦𝔱ℌ𝔲𝔟-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the XploitHub Discord server"></a>
 
-![Release](https://img.shields.io/github/v/release/LoreanXavier/gravecord?style=flat-square&label=release&color=5865F2)
-![Downloads](https://img.shields.io/github/downloads/LoreanXavier/gravecord/total?style=flat-square&color=2b2b2b)
+![Release](https://img.shields.io/github/v/release/BlowMyKindAway/DDRT-Custom-Client-Rust?style=flat-square&label=release&color=5865F2)
+![Downloads](https://img.shields.io/github/downloads/BlowMyKindAway/DDRT-Custom-Client-Rust/total?style=flat-square&color=2b2b2b)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-2b2b2b?style=flat-square)
 ![Built with](https://img.shields.io/badge/Rust%20%2B%20GPUI-2b2b2b?style=flat-square&logo=rust&logoColor=white)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-2b2b2b?style=flat-square)
 
-<img src="docs/media/demo.gif" alt="gravecord running: switching servers, opening a chat, a profile and the plugin list" width="100%">
+<img src="docs/media/demo.gif" alt="DDRT running: switching servers, opening a chat, a profile and the plugin list" width="100%">
 
-**[Why](#why-gravecord) · [Screenshots](#screenshots) · [Install](#install) · [Features](#features) · [Plugins](#built-in-plugins) · [Your data](#your-account-and-your-data) · [Status](#status) · [Building](#building-from-source) · [Community](#community) · [Support](#support)**
+**[Why](#why-ddrt) · [Screenshots](#screenshots) · [Install](#install) · [Features](#features) · [Plugins](#built-in-plugins) · [Your data](#your-account-and-your-data) · [Status](#status) · [Building](#building-from-source) · [Community](#community) · [Credits](#credits-and-attributions)**
 
 </div>
 
 > [!IMPORTANT]
-> **gravecord is made by one person in their spare time.** If you want to see it finished, please consider supporting it on [**Patreon**](https://www.patreon.com/loreanxavier).
+> **DDRT is a community-maintained GPL-3.0-or-later fork of [gravecord](https://github.com/LoreanXavier/gravecord).** Focused on Discord Phoenix UI parity, Vencord-style Settings UX, and additional native Rust modules.
 
 > [!WARNING]
-> gravecord is an unofficial client. It is not made or endorsed by Discord, and third-party clients are against Discord's terms: using one is your own decision, on your own account. It is pre-1.0, so some screens are still missing (see [Status](#status)).
+> DDRT is an unofficial client. It is not made or endorsed by Discord, and third-party clients are against Discord's terms: using one is your own decision, on your own account. It is pre-1.0, so some screens are still missing (see [Status](#status)).
 
-## Why gravecord
+## Why DDRT
 
-The official Discord desktop app is a web application running inside Electron. gravecord is the same client written
+The official Discord desktop app is a web application running inside Electron. DDRT is the same client written
 again as one native program: Rust throughout, drawn on the GPU with [GPUI](https://github.com/zed-industries/zed), the
 UI framework of the Zed editor.
 
-- **Native, not a wrapper.** One program and a ~45 MB installer (down from 61.1 MB). No Chromium, no Node, no web page
+- **Native, not a wrapper.** One program (`ddrt.exe`) with a compact native installer (`ddrt-win-x64-setup.exe`). No Chromium, no Node, no web page
   behind the interface.
-- **Low memory use, measured locally.** No `SetProcessWorkingSetSize` page-out tricks. On a recorded account replay
-  (untrimmed focused working set, 0 plugins), 0.5.0 starts at **30.9 MiB** (`32.4 MB`) and settles at **40.8 MiB**
-  (`42.8 MB`) idle, compared to **74.7 MB** on Discord Phoenix 2.0.2 and **141.6 MB** on gravecord 0.4. On a real
-  logged-in 19-server account (901 channels, 19k member rows, photo browsing, Shop and Discover), 0.5.0 stays around
+- **Low memory use (upstream baseline measurements).** No `SetProcessWorkingSetSize` page-out tricks. On a recorded account replay
+  (untrimmed focused working set, 0 plugins), upstream 0.5.0 starts at **30.9 MiB** (`32.4 MB`) and settles at **40.8 MiB**
+  (`42.8 MB`) idle, compared to **74.7 MB** on Discord Phoenix 2.0.2 and **141.6 MB** on upstream 0.4. On a real
+  logged-in 19-server account (901 channels, 19k member rows, photo browsing, Shop and Discover), upstream 0.5.0 stays around
   **60.7 to 66.1 MiB** with 0 plugins and **73.7 to 85.7 MiB** with **155 plugins enabled**, and occluded windows draw
   **0 frames/min**.
 - **It looks like Discord, because it is measured against Discord.** Every screen is compared element by element
@@ -50,17 +49,17 @@ UI framework of the Zed editor.
   NV12 hardware H.264 encode and decode on isolated capture and encode devices, noise suppression and echo cancellation.
 - **Spotify Listen Along.** Launches Spotify if it is closed, stays in sync with clock-skew and drift correction,
   supports podcasts and shared-server listeners, and includes a native status bar with re-sync and device picker controls.
-- **329 plugins built in.** Vencord and Equicord plugins rewritten in Rust and compiled into the client. Nothing is
-  injected and nothing is patched, so a Discord update cannot break them. All of them are off until you turn them on.
-- **Nothing phones home.** There is no gravecord server, account or analytics. It talks to Discord, and to GitHub
+- **336 plugins built in.** Native Rust implementations compiled into the client (Vencord, Equicord, and DDRT modules). Nothing is
+  injected and nothing is patched, so a Discord update cannot break them. All of them are off until you turn them on (except MessageClickActions).
+- **Nothing phones home.** There is no DDRT server, account or analytics. It talks to Discord, and to GitHub
   for updates.
 
 Web content that has to stay web content (Activities, the captcha, embedded video players) runs in a separate
 WebView2 host. Everything else is native.
 
-### Memory and footprint (measured locally)
+### Memory and footprint (upstream baseline)
 
-All numbers below were measured directly on the same Windows machine using `GetProcessMemoryInfo`, `VirtualQueryEx` and
+All numbers below were measured on the upstream codebase on the same Windows machine using `GetProcessMemoryInfo`, `VirtualQueryEx` and
 `Win32_PerfRawData_PerfProc_Process.WorkingSetPrivate`. Windows Task Manager displays binary `MiB` labeled as "MB".
 Both replay and real multi-server account figures are shown separately below with no `SetProcessWorkingSetSize(-1, -1)`
 trimming.
@@ -81,18 +80,18 @@ trimming.
 
 | Client | Private Working Set | Private Commit (`PrivateUsage`) | `MEM_PRIVATE` | Peak Commit |
 | - | -: | -: | -: | -: |
-| **gravecord 0.5.0** (fresh start) | **30.9 MiB** *(32.4 MB)* | - | - | - |
-| **gravecord 0.5.0** (post-browse idle) | **40.8 MiB** *(42.8 MB)* | **100.2 MiB** *(105.1 MB)* | **59.0 MiB** *(61.8 MB)* | **218.5 MiB** *(229.1 MB)* |
+| **Upstream 0.5.0** (fresh start) | **30.9 MiB** *(32.4 MB)* | - | - | - |
+| **Upstream 0.5.0** (post-browse idle) | **40.8 MiB** *(42.8 MB)* | **100.2 MiB** *(105.1 MB)* | **59.0 MiB** *(61.8 MB)* | **218.5 MiB** *(229.1 MB)* |
 | **Discord Phoenix 2.0.2** (focused) | 74.7 MB | - | - | - |
-| **gravecord before 0.5.0 memory work** | 97.0 MiB *(101.7 MB)* | 219.3 MiB *(230.0 MB)* | 176.2 MiB *(184.8 MB)* | 633.8 MiB *(664.6 MB)* |
-| **gravecord 0.4** (focused) | 141.6 MB | - | - | - |
+| **Upstream before 0.5.0 memory work** | 97.0 MiB *(101.7 MB)* | 219.3 MiB *(230.0 MB)* | 176.2 MiB *(184.8 MB)* | 633.8 MiB *(664.6 MB)* |
+| **Upstream 0.4** (focused) | 141.6 MB | - | - | - |
 
 **3. Unauthenticated login screen (isolated `AppData`, 60 s open) and package size:**
 
-| Metric | **gravecord 0.5.0** | **RustCord v0.4.45** *(tested locally)* |
+| Metric | **Upstream 0.5.0** | **RustCord v0.4.45** *(tested locally)* |
 | - | -: | -: |
 | Installer (`.exe`) | ~44.7 MB *(42.6 MiB)* | **19.6 MB** |
-| Unpacked `.exe` *(gravecord includes 7 MiB DeepFilterNet 3 model)* | 146.7 MB *(139.9 MiB)* | **48.5 MB** |
+| Unpacked `.exe` *(includes 7 MiB DeepFilterNet 3 model)* | 146.7 MB *(139.9 MiB)* | **48.5 MB** |
 | Built-in plugins *(counted in source)* | **328** | 22 |
 | First visible window *(warm / cold)* | **0.23 s** / 1.63 s | 0.74 s / **1.18 s** |
 | Child processes on login | **0** *(native login)* | **7** `msedgewebview2.exe` *(266.2 to 268.7 MiB PWS, 365.5 to 367.1 MiB commit)* |
@@ -119,8 +118,8 @@ trimming.
 
 ## Your account and your data
 
-gravecord talks to Discord. It does not talk to me: there is no gravecord server, no gravecord account and no
-analytics service, so there is nothing of yours that I receive, keep or could sell.
+DDRT talks to Discord. It does not talk to any third-party telemetry server: there is no DDRT backend, no DDRT account and no
+analytics service, so there is nothing of yours collected by DDRT.
 
 - **What it connects to:**
   - **Discord's own services:** the API, gateway, CDN, media proxy and voice servers, the same ones the official app
@@ -130,10 +129,10 @@ analytics service, so there is nothing of yours that I receive, keep or could se
     - content Discord shows from other sites, loaded as the official app loads it: Spotify players and cover art,
       Twitch and YouTube previews, GIF previews, and hCaptcha when Discord asks for a captcha
   - YouTube, Twitch and TikTok players load only when you press Play.
-  - If your system's DNS cannot reach Discord, gravecord looks up Discord's host names through Cloudflare and
+  - If your system's DNS cannot reach Discord, DDRT looks up Discord's host names through Cloudflare and
     Google DNS-over-HTTPS for the rest of that session.
   - BetterDiscord's theme store is contacted only when you open the Store tab in Themes settings.
-  - **Other sites get nothing of your Discord identity.** Requests gravecord makes to any host that is not Discord's
+  - **Other sites get nothing of your Discord identity.** Requests DDRT makes to any host that is not Discord's
     use a separate, plain connection: a generic browser user agent and none of the Discord client's headers (no
     client information, no system language or time zone, no Discord referer), no cookies and no token. Such a site
     sees your IP address and the address that was asked for. Two official headers remain, as in the official app:
@@ -142,21 +141,21 @@ analytics service, so there is nothing of yours that I receive, keep or could se
 - **What Discord receives:**
   - What it needs to work: your messages, actions and presence.
   - The same client-information header the official app sends: Windows version, system language, client version.
-  - gravecord does not send the official app's background analytics: tracking events, metrics, crash reports.
+  - DDRT does not send the official app's background analytics: tracking events, metrics, crash reports.
   - Two buttons send diagnostics to Discord, and only when you use them: the Game Overlay's Report a Problem form and
     Upload Logs.
   - What the official app's protocol also sends: the experiments request before login, gateway heartbeats that say
     whether the app is in use, and which GIF you picked from the picker. [PRIVACY.md](PRIVACY.md) lists them.
 - **Your token:**
-  - **Where it is kept:** in Windows Credential Manager, encrypted by Windows for your user account. It is never
-    kept in gravecord's own files, logs or backups.
+  - **Where it is kept:** in Windows Credential Manager (`ddrt`), encrypted by Windows for your user account. It is never
+    kept in DDRT's own files, logs or backups.
   - **Where it goes:** only to Discord. Picture and file downloads, plugin services and update checks never carry it.
 - **Plugins:**
   - Every plugin is off until you turn it on, except MessageClickActions, which talks only to Discord.
   - The few plugins that use another service say so in the list below and in [PRIVACY.md](PRIVACY.md). For example,
     Translate+ sends a message's text to Google's translation service when you click Translate.
 - **On your PC:** settings, a start cache (your server list and the last channel's recent messages) and picture
-  caches, in `%LOCALAPPDATA%\gravecord`. Logs are written only while Debug Logging is on (nightly tester builds always
+  caches, in `%LOCALAPPDATA%\ddrt`. Logs are written only while Debug Logging is on (nightly tester builds always
   keep one), plus a crash log if the app crashes. Nothing is uploaded unless you click Upload Logs.
 - **Open source:** every statement here can be checked in the code. [PRIVACY.md](PRIVACY.md) lists each kind of
   connection the app makes and what it receives.
@@ -208,16 +207,14 @@ analytics service, so there is nothing of yours that I receive, keep or could se
   `0.1.0 (1a2b3c4) (x64)`, and every `panic.log` entry names it. `cargo xtask package` refuses to make a release from
   a working tree with changes or from a commit that is on neither `integration` nor `main`, and prints the commit,
   which the release notes give. The stamp says which source a release claims; it does not prove it.
-- **Builds made on GitHub:** the [build workflow](.github/workflows/build.yml) builds the Windows and Linux packages on
-  GitHub's servers from a commit on `main`. Its runs, with their logs and files, are under
-  [Actions](https://github.com/LoreanXavier/gravecord/actions/workflows/build.yml). You need a GitHub account to
-  download the files, and GitHub deletes them after 90 days. GitHub signs a record of which commit and workflow each
-  file came from. The [GitHub CLI](https://cli.github.com) checks that record. This command fails unless the workflow
-  made the file from the commit you name (its full hash, shown on the run's page):
+- **Builds made on GitHub:** automated release workflows ([Windows](.github/workflows/ddrt-windows.yml) / [Linux](.github/workflows/ddrt-linux.yml)) and [manual test builds](.github/workflows/build.yml) build Windows and Linux packages under
+  [Actions](https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/actions). You need a GitHub account to
+  download workflow artifacts, and GitHub deletes them after 90 days. GitHub signs a record of which commit and workflow each
+  file came from. The [GitHub CLI](https://cli.github.com) checks that record:
 
   ```bash
-  gh attestation verify gravecord-setup.exe --repo LoreanXavier/gravecord \
-    --signer-workflow LoreanXavier/gravecord/.github/workflows/build.yml --source-digest <commit>
+  gh attestation verify ddrt-win-x64-setup.exe --repo BlowMyKindAway/DDRT-Custom-Client-Rust \
+    --signer-workflow BlowMyKindAway/DDRT-Custom-Client-Rust/.github/workflows/build.yml --source-digest <commit>
   ```
 
   These files are for checking and testing. They are not signed with the release key, so no installed copy takes one
@@ -228,13 +225,13 @@ analytics service, so there is nothing of yours that I receive, keep or could se
 
 ## Built-in plugins
 
-gravecord ships native ports of popular [Vencord](https://github.com/Vendicated/Vencord) and
-[Equicord](https://github.com/Equicord/Equicord) plugins:
+DDRT ships native ports of popular [Vencord](https://github.com/Vendicated/Vencord) and
+[Equicord](https://github.com/Equicord/Equicord) plugins alongside DDRT modules:
 
 - **How they are built:** they are rewritten in Rust and compiled into the client. There is no injection, no mod
   loader and no patching of Discord's code, so a Discord update cannot break them the way it breaks a client-mod
   patch. They update with the app.
-- **Defaults:** every plugin is off until you turn it on in Settings > Gravecord > Plugins. The one exception is
+- **Defaults:** every plugin is off until you turn it on in **Settings > DDRT Settings > Plugins**. The one exception is
   MessageClickActions, which provides double-click to edit.
 - **Turning them all off:** the master switch at the top of the Plugins page turns every plugin off at once.
 - **Plugins off means official:** `cargo xtask plugins-off` checks a set of scenarios with the plugins off against
@@ -243,21 +240,22 @@ gravecord ships native ports of popular [Vencord](https://github.com/Vendicated/
   (see [Backup & Restore](#backup--restore)).
 
 **Credit:** every port is a rewrite of a Vencord or Equicord plugin and follows its behaviour, so each one is a
-derivative of that plugin and keeps its licence: GPL-3.0-or-later, the same as gravecord. The authors column below
+derivative of that plugin and keeps its licence: GPL-3.0-or-later, the same as DDRT. The authors column below
 names the people each original credits in its `authors` field, and [PLUGINS.md](PLUGINS.md) gives the source file
 each port follows. MuteChannelMentions is a user plugin by ShaggyLorean. Thanks to these authors and to everyone who
 contributed to the two projects:
 
+- [gravecord](https://github.com/LoreanXavier/gravecord): Upstream client foundation, GPL-3.0-or-later.
 - [Vencord](https://github.com/Vendicated/Vencord): Copyright (c) Vendicated and contributors, GPL-3.0-or-later.
 - [Equicord](https://github.com/Equicord/Equicord): Copyright (c) Equicord contributors (a fork of Vencord),
   GPL-3.0-or-later.
 
-**Coverage:** 329 plugins are ported, and PasscodeLock is one of gravecord's own. 17 more are things gravecord already does without a plugin, and 1 is
+**Coverage:** 336 built-in modules (Vencord/Equicord ports, PasscodeLock, plus DDRT modules). 17 more are things the client already does without a plugin, and 1 is
 planned and not listed here. [PLUGINS.md](PLUGINS.md) has the full status table, with each plugin's source and settings.
 Plugin names are the ones the Plugins page shows. Plugins marked † can reach a site outside Discord once turned on; [PRIVACY.md](PRIVACY.md) says what each one sends.
 
 <details>
-<summary><b>The 329 ported plugins</b></summary>
+<summary><b>The 336 built-in plugins</b></summary>
 
 | Plugin | From | Authors | What it does |
 | - | - | - | - |
@@ -328,6 +326,7 @@ Plugin names are the ones the Plugins page shows. Plugins marked † can reach a
 | CustomRPC | Vencord | Captain, AutumnVN, nin0dev, c0nnorgg | Sets a fully custom Rich Presence activity on your profile. |
 | CustomSounds | Equicord | ScattrdBlade, TheKodeToad | Overrides Discord UI soundpacks and individual UI sounds with custom audio files. |
 | CustomStatusTimeouts | Equicord | Kiri, thororen | Adds configurable seconds, minutes, hours, and days presets to the status clear-after menus. |
+| DDTQuestAutomator | DDRT | DDRT | Automatically enrolls in and completes Discord Quests (watch, play, stream, activity) alongside Questify. |
 | CustomTimestamps | Equicord | Rini, nvhhr, Suffocate, Obsidian | Formats message and tooltip timestamps using customizable Moment.js, `[calendar]`, and `[relative]` templates. |
 | CustomUserColors | Equicord | mochienya | Gives chosen users and DM groups custom name colours across chat, member lists, replies, and DM sidebars. |
 | Dearrow † | Vencord | V | Replaces YouTube embed titles and thumbnails with community versions from the DeArrow API. |
@@ -351,6 +350,7 @@ Plugin names are the ones the Plugins page shows. Plugins marked † can reach a
 | Experiments | Vencord | Megumin, V, Nickyux, BanTheNons, Nuckyz | Adds a Staff Only Experiments page where you can override experiment buckets and variants. |
 | ExportMessages | Equicord | veygax, dat_insanity | Saves messages to Downloads as text files and can export your friends list from the Friends header. |
 | ExpressionManager | Vencord | V, Nuckyz, Amelia, sadan | Clone stickers into your servers, and edit, delete or copy stickers and emoji from their menus. |
+| FakeMuteAndDeafen | DDRT | feelslove | Fake mute and deafen yourself while continuing to speak and hear in voice channels. |
 | FakeNitro | Vencord | ArjixWasTaken, D3SOX, V, fawn, Captain, Nuckyz, AutumnVN, sadan | Every Go Live resolution and frame rate, 1440p 60 and Source included, without Nitro or server boosts; and fake emojis and stickers: the custom ones the account may not use go out as CDN links and are drawn back as the real emoji or sticker. |
 | FakeProfileThemes | Vencord | Alyxia Sother, Remty | Encodes and decodes 3y3 profile theme colors hidden in user bios. |
 | FastDeleteChannels | Equicord | thororen | Displays quick trash icons on channel rows while holding the configured hotkey. |
@@ -412,6 +412,7 @@ Plugin names are the ones the Plugins page shows. Plugins marked † can reach a
 | KeywordNotify | Equicord | camila314, x3rt, benjas333 | Notifies you when a message matches your keywords or regexes. |
 | LastActive | Equicord | Crxa | Jumps to your own or another user's most recent message in a channel or server. |
 | LimitlessScreenshare | Equicord | KawaiianPizza | Sliders for any screen share resolution and frame rate. |
+| LarpCord | DDRT | DDRT | Customize local profile badges, Nitro status, banner and profile effects. |
 | LoadingQuotes | Vencord | V, KraXen72, UlyssesZhan | Replaces startup loading quotes with presets or your own custom quotes. |
 | LoginWithQR | Equicord | nexpid | Scans or pastes a Discord Remote Auth login QR image and approves logging in another device with hold-to-confirm verification. |
 | MarkdownTables | Equicord | kiniyaku | Renders GitHub-Flavored Markdown and loose pipe tables natively inside messages with a Table/Raw toggle. |
@@ -461,9 +462,10 @@ Plugin names are the ones the Plugins page shows. Plugins marked † can reach a
 | OnePingPerDM | Vencord | ProffDea | Plays one sound per DM until you read it, not one per message. |
 | OpenInApp † | Vencord | V, Chloe | Opens Spotify, Steam, Epic, Tidal, Apple Music, VRChat and Telegram links in their apps. |
 | OrbolayBridge | Equicord | SpikeHD | Connects to the Orbolay overlay running on your computer: it shows who is in your call and who speaks, and its buttons mute, deafen and disconnect. |
+| OSINTToolkit | DDRT | DDRT | Decode Discord snowflakes, inspect user timestamps, and lookup domain/IP metadata. |
 | OverrideForumDefaults | Vencord | Inbestigator | Applies configured default layout and sort order to forum channels without a saved override. |
 | PartyMode | Equicord | UwU | Displays combo counters and confetti/shake effects while typing in chat. |
-| PasscodeLock | gravecord | | Asks for a 6 digit PIN at the start, from a title bar button, with `/lock` or when idle. Hides the app from someone at your PC; it does not encrypt anything. |
+| PasscodeLock | DDRT | | Asks for a 6 digit PIN at the start, from a title bar button, with `/lock` or when idle. Hides the app from someone at your PC; it does not encrypt anything. |
 | PauseInvitesForever | Vencord | Dolfies, amia | Restores the option to pause server invites indefinitely in Security Actions. |
 | PermissionsViewer | Vencord | Nuckyz, V | Shows the permissions of a member, a channel or a server's roles. |
 | PetPet | Vencord | V, u32 | Adds `/petpet` slash command to render a headpat GIF from an avatar, attachment, or image URL. |
@@ -522,6 +524,8 @@ Plugin names are the ones the Plugins page shows. Plugins marked † can reach a
 | SidebarChat | Equicord | Joona, justjxke | Opens any channel, thread, or DM in a docked secondary sidebar chat panel or popout window. |
 | Signature | Equicord | V, rini, Im_Banana, krystalskullofficial | Appends a configurable signature line to sent messages with a chat bar toggle and `/signature`. |
 | SilenceUsers | Equicord | dka | Suppresses mention notifications and unread badges from chosen users while keeping their messages visible. |
+| SilentDelete | DDRT | DDRT | Replace your message before deleting it so logs and previews see the replacement text. |
+| SilentEdit | DDRT | DDRT | Silently replace a message without leaving an edited indicator. |
 | SilentMessageToggle | Vencord | Nuckyz, CatNoir, Z1xus | A chat bar button that sends messages as @silent. |
 | SilentTyping | Vencord | V, rini, Im_Banana, Etorix | Stops sending your typing indicator, per channel or server, and can hide other people's. |
 | Snowfall | Equicord | ZcraftElite, square | Renders animated falling snowflakes across the client window. |
@@ -601,14 +605,14 @@ Plugin names are the ones the Plugins page shows. Plugins marked † can reach a
 - **ForceOwnerCrown:** the owner crown shows at any server size.
 - **NoOnboardingDelay:** the server onboarding questionnaire enables Next immediately without a 3-second wait.
 - **NormalizeMessageLinks:** Copy Message Link writes plain `discord.com` links.
-- **NoTrack:** gravecord sends none of Discord's background analytics, metrics or crash reports. The one analytics
+- **NoTrack:** DDRT sends none of Discord's background analytics, metrics or crash reports. The one analytics
   event it sends is the Game Overlay's Report a Problem form, when you submit it.
 - **ShowResourceChannels:** the channel list and state never hide server resource channels.
 
 ## Status
 
-gravecord is **pre-1.0**. The [stable release](https://github.com/LoreanXavier/gravecord/releases/latest)
-has a Windows installer and an Arch Linux package. [Linux](#linux) support is experimental.
+DDRT is **pre-1.0**. The [stable release](https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/releases/latest)
+has Windows x64 and Linux packages. [Linux](#linux) support is experimental.
 
 - **Parity:** no screen is formally green yet. Pixel differences and layout probes are measured per screen; matching
   probes alone do not count as full parity.
@@ -619,7 +623,7 @@ has a Windows installer and an Arch Linux package. [Linux](#linux) support is ex
 - **Login:** phone verification and suspended accounts lead to Discord's own pages, which are not built. A notice says
   so instead.
 - **Voice and video:**
-  - Krisp noise suppression only loads in Discord's own signed app, so gravecord uses DPDFNet instead.
+  - Krisp noise suppression only loads in Discord's own signed app, so DDRT uses DPDFNet instead.
   - Several Go Live cases are open: games in exclusive fullscreen, lowering resolution on a weak connection, and native
     HDR display output (HDR capture and HDR10/HLG video decode are tone-mapped to SDR).
 - **Game Overlay:** some widgets and menus are not built.
@@ -665,23 +669,23 @@ has a Windows installer and an Arch Linux package. [Linux](#linux) support is ex
 
 ### Settings
 
-The settings window has the official pages, with choices that take effect. A separate **Gravecord** group sits before
-Developer and Log Out:
+The settings window has the official pages alongside Discord Phoenix features (Staff Only > Experiments, centered title bar by default). A Vencord-style **DDRT Settings** group sits after Notifications:
 
-- **Gravecord:** version, updates and release notes, update channel (Stable or Nightly), live memory use, **Report a bug** (where the log files are, with Open Folder and Copy Path, and where to report), and the Gravecord server invite.
-- **Plugins:** master switch, search and a card per plugin (settings unfold inside the card), and **Backup & Restore** (import and export plugin settings, see below).
+- **DDRT:** version, runtime stats (Engine, active plugins, live memory use), Quick Actions, updates and release notes, update channel (Stable or Nightly), **Report a bug & logs** (App logs, Crash log, Voice logs, GitHub Issues), and the **𝔛𝔭𝔩𝔬𝔦𝔱ℌ𝔲𝔟** community invite.
+- **Plugins:** master switch, search and a 2-column compact card grid per plugin (settings unfold inside the card).
 - **Themes:** local themes, theme store, online themes, and Quick CSS.
+- **Backup & Restore:** import/export plugin settings.
 
 ### Backup & Restore
 
 - **Import:**
   - an Equicord or Vencord backup (their Backup & Restore page, Export Settings)
   - a settings-only export
-  - a file exported from gravecord
+  - a file exported from DDRT or gravecord
 - **What an import reads:** only the plugin settings, plus VoiceStats' totals. Quick CSS, themes and the rest of the
   data store are never read: the data store can hold other services' login tokens.
 - **Plugins not yet ported:** they keep their imported settings, so a later port starts from them.
-- **Export:** writes gravecord's own plugin settings file.
+- **Export:** writes DDRT's own plugin settings file.
 
 ### Desktop integration
 
@@ -691,16 +695,16 @@ Developer and Log Out:
 - Taskbar badges and flashing, and Windows notifications.
 - One instance at a time, and spellcheck.
 - The login token is kept in Windows Credential Manager, never in a file.
-- Branding: Gravecord artwork by default, with an Original option and your own picture for the Home button under
-  Settings > Appearance. The executable and installer keep the Gravecord icon.
+- Branding: Circular DDRT artwork by default, with an Original option and your own picture for the Home button under
+  Settings > Appearance. The executable and installer keep the DDRT icon.
 
 ## Install
 
 ### Installer
 
-1. Download `gravecord-setup.exe` from the repository's
-   [Releases](https://github.com/LoreanXavier/gravecord/releases) page.
-2. Run it. It installs per user, without administrator rights, into `%LOCALAPPDATA%\Programs\gravecord` by default.
+1. Download `ddrt-win-x64-setup.exe` from the repository's
+   [Releases](https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/releases) page.
+2. Run it. It installs per user, without administrator rights, into `%LOCALAPPDATA%\Programs\DDRT` by default.
    - **Change** picks another folder.
    - The desktop shortcut is optional.
    - It adds a Start Menu shortcut and an Apps & features entry.
@@ -709,43 +713,43 @@ Developer and Log Out:
 4. The executable is not code-signed, so Windows SmartScreen warns on first run.
 
 Running the setup again over an existing install updates it in place and keeps your settings. Settings and sign-in
-live in `%LOCALAPPDATA%\gravecord`. The uninstaller removes exactly what the setup created and asks whether to keep
+live in `%LOCALAPPDATA%\ddrt`. The uninstaller removes exactly what the setup created and asks whether to keep
 that folder (keeping is the default). See [docs/installer.md](docs/installer.md).
 
 ### Portable
 
-A portable copy is the folder with `gravecord.exe` next to its `app\assets` folder. Download `gravecord-portable.zip`
-from the [Releases](https://github.com/LoreanXavier/gravecord/releases) page, unpack it and run `gravecord.exe` (or
+A portable copy is the folder with `ddrt.exe` next to its `app\assets` folder. Download `ddrt-win-x64-portable.zip`
+from the [Releases](https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/releases) page, unpack it and run `ddrt.exe` (or
 build one yourself with `cargo xtask package --portable-zip`). A portable copy does not update itself.
 
 ### Linux
 
 Linux support is experimental. On x86_64 Arch Linux and CachyOS, download the `.pkg.tar.zst` file from the
-[latest release](https://github.com/LoreanXavier/gravecord/releases/latest), or from
-[Nightly](https://github.com/LoreanXavier/gravecord/releases/tag/nightly) for newer fixes. Check its SHA-256
+[latest release](https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/releases/latest), or from
+[Nightly](https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/releases/tag/nightly) for newer fixes. Check its SHA-256
 against the release notes before installing. Download a new package to update a local install.
 
 You can also [build from source](docs/installer.md#linux) with `packaging/arch/PKGBUILD` or run
 `cargo xtask package-linux`. The packaging task can produce three x86_64 formats:
 
-- **AppImage** (`gravecord-<version>-x86_64.AppImage`), for any distribution. Make it executable and run it:
+- **AppImage** (`ddrt-<version>-x86_64.AppImage`), for any distribution. Make it executable and run it:
 
   ```bash
-  chmod +x gravecord-*-x86_64.AppImage
-  ./gravecord-*-x86_64.AppImage
+  chmod +x ddrt-*-x86_64.AppImage
+  ./ddrt-*-x86_64.AppImage
   ```
 
   It carries its own libraries, so it needs only a graphics driver with Vulkan (or OpenGL). Without FUSE it starts
   through user namespaces or by extracting itself. It updates itself like the Windows installer does: Settings >
-  Gravecord checks the release, and the title bar's **Update Ready!** button swaps the file in place, downloading only
+  DDRT checks the release, and the title bar's **Update Ready!** button swaps the file in place, downloading only
   the parts that changed. AppImage managers such as Gear Lever can update it through its `.zsync` file as well.
-- **Arch package** (`gravecord-<version>-1-x86_64.pkg.tar.zst`): `sudo pacman -U gravecord-*.pkg.tar.zst`. Pacman
+- **Arch package** (`ddrt-<version>-1-x86_64.pkg.tar.zst`): `sudo pacman -U ddrt-*.pkg.tar.zst`. Pacman
   updates it, not the app.
-- **Tarball** (`gravecord-<version>-x86_64-linux.tar.gz`): unpack it and run `./install.sh` to add gravecord to your
+- **Tarball** (`ddrt-<version>-x86_64-linux.tar.gz`): unpack it and run `./install.sh` to add DDRT to your
   application menu and make it open `discord://` links. It needs a recent distribution (glibc 2.39 or newer). It does
   not update itself.
 
-Settings and sign-in live in `~/.config/gravecord`. The sign-in token goes to the Secret Service (GNOME Keyring,
+Settings and sign-in live in `~/.config/ddrt`. The sign-in token goes to the Secret Service (GNOME Keyring,
 KWallet) when one is running.
 
 ## Automatic updates
@@ -754,11 +758,11 @@ On Windows the updater runs for installs with `install.manifest` in the installa
 development builds never replace themselves. See [Linux](#linux) for updates on each Linux package format.
 
 - **When it checks:** once when the app starts, then every hour. It also checks when you use the tray's update check
-  or Check for Updates on Settings > Gravecord.
+  or Check for Updates on Settings > DDRT.
 - **Where it looks:** GitHub's REST API, without signing in.
-  - Stable channel: `https://api.github.com/repos/LoreanXavier/gravecord/releases/latest`. Pre-releases are ignored.
+  - Stable channel: `https://api.github.com/repos/BlowMyKindAway/DDRT-Custom-Client-Rust/releases/latest`. Pre-releases are ignored.
   - Nightly channel: the rolling `nightly` pre-release (`/releases/tags/nightly`), whose name carries the version.
-- **Windows installer.** The updater looks for `gravecord-setup.exe` by name and reads its SHA-256 digest from
+- **Windows installer.** The updater looks for `ddrt-win-x64-setup.exe` by name and reads its SHA-256 digest from
   GitHub's response. An unchanged release answers `304 Not Modified`, so hourly checks stay far inside GitHub's limit for
   unsigned requests.
 - **What counts as an update:** only a newer version is offered. After switching channel, any other version is taken,
@@ -772,10 +776,10 @@ development builds never replace themselves. See [Linux](#linux) for updates on 
   5. A file that fails any check is deleted and never run.
 - **Installing:**
   - When the update is ready, the title bar shows **Update Ready!**.
-  - Clicking it (or Restart to Update on Settings > Gravecord) runs the verified setup silently and quits. If you are in a
+  - Clicking it (or Restart to Update on Settings > DDRT) runs the verified setup silently and quits. If you are in a
     voice call, it asks first.
   - The setup swaps the files with rollback on failure and starts the new version.
-- **Failures:** a failed check shows nothing in the title bar, as in the official client. Settings > Gravecord shows the
+- **Failures:** a failed check shows nothing in the title bar, as in the official client. Settings > DDRT shows the
   error. If there is no release, the check reports "no update".
 
 A build made by someone else with `cargo xtask package` is signed with their own key (see below). It will refuse the
@@ -811,12 +815,12 @@ development (see [Credits](#credits-and-attributions)); nothing compiles from th
 **Build and run**
 
 ```bash
-cargo build --release -p gravecord
+cargo build --release -p ddrt
 ```
 
-Run `target\release\gravecord.exe` from the repository root, so it finds `app\assets`.
+Run `target\release\ddrt.exe` from the repository root, so it finds `app\assets`.
 
-**Linux (experimental, [#2](https://github.com/LoreanXavier/gravecord/issues/2))**
+**Linux (experimental)**
 
 The workspace builds on x86_64 Linux and the app has run there under X11; Wayland and Vulkan rendering, which gpui
 supports, are not tested on real desktops yet. The tray, system-wide keybinds, screen sharing and the camera are
@@ -828,12 +832,12 @@ available there yet. On Ubuntu 24.04:
 sudo apt-get install build-essential clang libclang-dev cmake nasm pkg-config libxkbcommon-dev \
   libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev libvulkan-dev libasound2-dev libdbus-1-dev \
   libfontconfig-dev libfreetype-dev libssl-dev libzstd-dev libglib2.0-dev libspeechd-dev
-RUSTUP_TOOLCHAIN=1.98.1 cargo build --release -p gravecord
+RUSTUP_TOOLCHAIN=1.98.1 cargo build --release -p ddrt
 ```
 
 `rust-toolchain.toml` names the Windows toolchain, so `RUSTUP_TOOLCHAIN=1.98.1` picks the same Rust release for
 Linux. `cargo xtask package-linux` writes a tarball (the binary, `app/assets`, a desktop entry and `install.sh`)
-to `gravecord-dist/linux`; `--arch` adds an Arch package, `--appimage` a self-updating AppImage and `--release` both,
+to `ddrt-dist/linux`; `--arch` adds an Arch package, `--appimage` a self-updating AppImage and `--release` both,
 with a `SHA256SUMS` file for everything it made (see
 [docs/installer.md](docs/installer.md#linux)). `packaging/arch/PKGBUILD` also builds from source with makepkg. The sign-in token is kept in the Secret Service (GNOME Keyring, KWallet); without one it
 is kept in a file only the user can read.
@@ -842,15 +846,15 @@ is kept in a file only the user can read.
 
 | command | what it does |
 | - | - |
-| `package` | Builds the installer `gravecord-setup.exe` and a portable folder in `gravecord-dist` next to the repository. `--channel nightly` builds a tester build. |
-| `package-linux` | On Linux: the release tarball in `gravecord-dist/linux`, with `--arch` the Arch package and with `--appimage` the self-updating AppImage. `--channel nightly` builds a tester build. |
+| `package` | Builds the installer `ddrt-setup.exe` and a portable folder in `ddrt-dist` next to the repository. `--channel nightly` builds a tester build. |
+| `package-linux` | On Linux: the release tarball in `ddrt-dist/linux`, with `--arch` the Arch package and with `--appimage` the self-updating AppImage. `--channel nightly` builds a tester build. |
 | `parity [--screen X]` | Layout-tree and pixel comparison of a screen against the official captures. |
 | `drift` | Re-captures screens and compares them with the official ones. |
 | `plugins-off` | Proves that the app with its plugins off matches the app without plugin code. |
 | `perf` | Startup and frame-time measurements against the budgets. `--replay <folder>` runs against a recorded session instead of Discord. |
 | `replay serve <folder>` | Serves a recorded session as a local Discord. |
 | `headless <exe> ...` | Runs a program on a hidden desktop, for captures. |
-| `gaps` | Lists interface text of the pinned build that gravecord never shows. |
+| `gaps` | Lists interface text of the pinned build that DDRT never shows. |
 | `snapshot pin`, `client` | Pin and extract an official build, and drive the official capture client. |
 
 `parity`, `drift`, `gaps`, `snapshot`, `client` and `report` read the `design/` folder: the extracted official build
@@ -858,12 +862,12 @@ and its captures. That folder is local only and not in the repository. The captu
 account token in a gitignored `secrets.toml`. Building, running, `cargo test` and `package` need neither.
 
 **About `cargo xtask package` and the release key.** The first time it runs it creates a signing seed in
-`%USERPROFILE%\gravecord-release-keys`, or in the folder named by `GRAVECORD_RELEASE_KEYS`. It then writes the matching
+`%USERPROFILE%\ddrt-release-keys`, or in the folder named by `DDRT_RELEASE_KEYS`. It then writes the matching
 public key into `app/src/release_key.rs` and stops: a package is made only from a clean tree, so commit that change on
 your own branch (not in a pull request) and run it again. `--check` runs the clean-tree and branch checks alone, and
 `--allow-dirty` makes a local test package from any tree, stamped dirty. `--unsigned` packages without a key and
 leaves `app/src/release_key.rs` as committed; installed copies do not take such a package as an update. If you publish
-your own builds, build with `GRAVECORD_UPDATE_REPOSITORY=https://github.com/<you>/<repo>` so your copies look for
+your own builds, build with `DDRT_UPDATE_REPOSITORY=https://github.com/<you>/<repo>` so your copies look for
 updates in your releases.
 
 **Before sending a change:**
@@ -877,7 +881,7 @@ cargo test
 ## Project layout
 
 ```
-app/              the GPUI application (binary `gravecord`)
+app/              the GPUI application (binary `ddrt`)
   src/ui/         screens, settings pages, menus, popouts, plugin hooks
   src/plugins/    built-in plugin registry and Backup & Restore
   src/updater.rs  automatic updates
@@ -918,38 +922,37 @@ More about the project:
 
 ## Community
 
-The official gravecord Discord server is the place to ask for help, talk about plugins, try nightly builds and follow
-releases: **[discord.gg/8UV9SQTtAB](https://discord.gg/8UV9SQTtAB)**.
+Join the **𝔛𝔭𝔩𝔬𝔦𝔱ℌ𝔲𝔟** Discord server for help, plugin discussion, and release updates:
+**[discord.gg/3fb9Q7ucSN](https://discord.gg/3fb9Q7ucSN)**.
 
-Bug reports and feature requests still go to [GitHub issues](https://github.com/LoreanXavier/gravecord/issues), so
-they are tracked in one place. I will never ask you to run a command or download a file from a chat message or an
-issue comment: the only downloads are on the [releases page](https://github.com/LoreanXavier/gravecord/releases).
+Bug reports and feature requests go to [GitHub issues](https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/issues), so
+they are tracked in one place. Only download releases from the official [releases page](https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/releases).
 
 ## Contributing
 
 If you want to contribute, a few rules keep the project what it is:
 
 - **Rust only** in the product. Node and Python belong in `tools/` only.
-- **The official client is the reference.** A change to how something looks or behaves should match the pinned build,
-  not improve on it. Colors, sizes and timings come from the design tokens, never from literals.
+- **The official client is the reference.** A change to how something looks or behaves should match the pinned build. Colors, sizes and timings come from the design tokens, never from literals.
 - **A feature comes with a test:** a unit test for logic, a replay for protocol, a parity map for UI.
 - **Run the checks before sending:** `cargo fmt`, `cargo clippy -- -D warnings` and `cargo test`.
 - **Never commit a token.** Never paste one in an issue, a screenshot or a log.
-- **Bug reports:** Settings > Gravecord > Report a Bug shows which log files to attach. Log files write every address
+- **Bug reports:** Settings > DDRT > Report a Bug & logs shows which log files to attach. Log files write every address
   without its query string, so searches and signed links stay out, but they can name user ids: read a log before
   posting it.
 
 ## License
 
-gravecord is free software under the GNU General Public License, version 3 or (at your option) any later version. See
+DDRT is free software under the GNU General Public License, version 3 or (at your option) any later version. See
 [LICENSE](LICENSE). Anyone may use, change and share it; a changed version that is shared must stay open under the
 same terms.
 
-If you share a fork, keep the credit, say that it's based on gravecord and give it its own name and icon.
+DDRT is forked from **[gravecord](https://github.com/LoreanXavier/gravecord)** (GPL-3.0-or-later) and gives it its own name (`DDRT — discord developer rusttool`), UI customizations, and icon artwork.
 [NOTICE](NOTICE) has the exact terms, added under section 7 of the GPLv3.
 
 ## Credits and attributions
 
+- **[gravecord](https://github.com/LoreanXavier/gravecord)** (GPL-3.0-or-later), the upstream native Rust + GPUI Discord client foundation that DDRT is built on.
 - **[GPUI](https://github.com/zed-industries/zed)** (Apache-2.0), the UI framework of the Zed editor, built from a
   pinned commit with the patch in `patches/gpui.patch`.
 - **[Serein](https://github.com/ViceVerse-cz/Serein)** (MIT OR Apache-2.0). Parts are adapted from it, and every
@@ -975,14 +978,6 @@ If you share a fork, keep the credit, say that it's based on gravecord and give 
 
 ## AI Disclosure
 
-AI coding tools were used in developing and debugging this client. My focus has been on matching the official client:
-comparing builds with captures of it, identifying discrepancies, testing real calls and prioritizing fixes.
+AI coding tools were used in developing, customizing, and debugging this client.
 
 Noise suppression uses the DPDFNet machine-learning model when enabled.
-
-## Support
-
-gravecord is built in spare time by one person. If you want to see it reach 1.0 and beyond, supporting it
-on Patreon is the way to help:
-
-<a href="https://www.patreon.com/loreanxavier"><img src="https://img.shields.io/badge/Support%20gravecord%20on%20Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Support gravecord on Patreon"></a>

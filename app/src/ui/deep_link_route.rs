@@ -46,7 +46,7 @@ pub(crate) fn settings_slug(section: &str, subsection: Option<&str>) -> Option<&
             "account/account-standing" => return Some("account"),
             "content-and-social/connected-games" => return Some("connected-apps"),
             "notifications/emails" => return Some("notifications"),
-            "gravecord/report-a-bug" => return Some("report-a-bug"),
+            "ddrt/report-a-bug" | "gravecord/report-a-bug" => return Some("report-a-bug"),
             "plugins/backup-restore" | "plugins/backup" => return Some("backup-restore"),
             _ => {}
         }
@@ -72,7 +72,7 @@ pub(crate) fn settings_slug(section: &str, subsection: Option<&str>) -> Option<&
         "activity-privacy" => "activity-privacy",
         "registered-games" => "registered-games",
         "overlay" => "game-overlay",
-        "gravecord" | "updates" => "gravecord",
+        "ddrt" | "gravecord" | "updates" => "ddrt",
         "report-a-bug" => "report-a-bug",
         "plugins" => "plugins",
         "backup-restore" | "backup" => "backup-restore",
@@ -537,10 +537,10 @@ mod tests {
         );
         assert_eq!(settings_slug("keybinds", None), None);
         assert_eq!(settings_slug("nowhere", None), None);
-        assert_eq!(settings_slug("gravecord", None), Some("gravecord"));
-        assert_eq!(settings_slug("updates", None), Some("gravecord"));
+        assert_eq!(settings_slug("ddrt", None), Some("ddrt"));
+        assert_eq!(settings_slug("updates", None), Some("ddrt"));
         assert_eq!(
-            settings_slug("gravecord", Some("report-a-bug")),
+            settings_slug("ddrt", Some("report-a-bug")),
             Some("report-a-bug")
         );
         assert_eq!(settings_slug("plugins", None), Some("plugins"));

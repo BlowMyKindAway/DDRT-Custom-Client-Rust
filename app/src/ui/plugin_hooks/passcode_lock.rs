@@ -156,7 +156,7 @@ pub(in crate::ui) fn cover() -> AnyElement {
             div()
                 .text_size(px(14.))
                 .text_color(color("--text-muted"))
-                .child("gravecord is locked"),
+                .child("DDRT is locked"),
         )
         .into_any_element()
 }
@@ -681,7 +681,7 @@ impl Root {
                     .line_height(px(30.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--text-strong"))
-                    .child("gravecord is locked"),
+                    .child("DDRT is locked"),
             )
             .child(
                 div()
@@ -730,7 +730,7 @@ impl Root {
                     .line_height(px(20.))
                     .text_color(color("--text-default"))
                     .child(
-                        "A forgotten PIN cannot be shown or reset. Signing out removes it, together with every account saved in gravecord on this PC. You then sign in again as usual. A running call ends.",
+                        "A forgotten PIN cannot be shown or reset. Signing out removes it, together with every account saved in DDRT on this PC. You then sign in again as usual. A running call ends.",
                     ),
             )
             .child(plugin_modal::footer(vec![
@@ -826,7 +826,7 @@ impl Root {
         Some(
             self.with_tip(
                 "title-passcode",
-                Tip::text("Lock gravecord", Side::Bottom),
+                Tip::text("Lock DDRT", Side::Bottom),
                 button,
                 cx,
             )

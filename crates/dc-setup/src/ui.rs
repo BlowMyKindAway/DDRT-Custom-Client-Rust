@@ -218,7 +218,7 @@ impl App {
                 self.repaint();
             }
             Button::Launch => {
-                let _ = winsys::launch(&self.dir.join("gravecord.exe"), &self.dir);
+                let _ = winsys::launch(&self.dir.join("ddrt.exe"), &self.dir);
                 unsafe {
                     let _ = DestroyWindow(self.hwnd);
                 }
@@ -233,7 +233,7 @@ impl App {
                     .map(|v| format!(" {v}"))
                     .unwrap_or_default();
                 let details = format!(
-                    "gravecord setup{version}\nInstall folder: {}\n\n{}",
+                    "DDRT setup{version}\nInstall folder: {}\n\n{}",
                     self.dir.display(),
                     self.error
                 );
@@ -256,7 +256,7 @@ impl App {
     fn start_install(&mut self) {
         let Some(archive) = self.archive.clone() else {
             self.fail(
-                "This setup file has no program attached. Download gravecord-setup.exe again."
+                "This setup file has no program attached. Download ddrt-win-x64-setup.exe again."
                     .into(),
             );
             return;
@@ -306,7 +306,7 @@ impl App {
                 fonts.title,
                 colors.text,
                 self.rect(92, 20, 488, 54),
-                "gravecord",
+                "DDRT",
                 DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX,
             );
             let subtitle = match &self.version {
@@ -399,7 +399,7 @@ impl App {
             self.paint_webview(hdc, colors);
 
             let note = if self.updating {
-                "gravecord is already installed here. Setup updates it and keeps your settings."
+                "DDRT is already installed here. Setup updates it and keeps your settings."
             } else {
                 "Installs for your user only. No administrator rights needed."
             };
@@ -431,9 +431,9 @@ impl App {
                 colors.text,
                 self.rect(32, 110, 488, 146),
                 if self.updating {
-                    "Updating gravecord"
+                    "Updating DDRT"
                 } else {
-                    "Installing gravecord"
+                    "Installing DDRT"
                 },
                 DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX,
             );
@@ -491,9 +491,9 @@ impl App {
                 colors.text,
                 self.rect(80, 110, 488, 146),
                 if self.updating {
-                    "gravecord is updated."
+                    "DDRT is updated."
                 } else {
-                    "gravecord is installed."
+                    "DDRT is installed."
                 },
                 DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX,
             );
@@ -507,7 +507,7 @@ impl App {
             );
             self.paint_webview(hdc, colors);
             self.push(hdc, colors, Button::Close, "Close", false);
-            self.push(hdc, colors, Button::Launch, "Launch gravecord", true);
+            self.push(hdc, colors, Button::Launch, "Launch DDRT", true);
         }
     }
 
@@ -565,7 +565,7 @@ impl App {
                 fonts.caption,
                 colors.muted,
                 self.rect(32, 258, 488, 292),
-                "Close any program that may be using gravecord, then run setup again. If it still fails, copy the details and send them with your report.",
+                "Close any program that may be using DDRT, then run setup again. If it still fails, copy the details and send them with your report.",
             );
             let label = match self.copied {
                 None => "Copy details",
@@ -632,7 +632,7 @@ fn run_install(
     shared: &Shared,
     hwnd: HWND,
 ) -> anyhow::Result<()> {
-    close_running(&plan.dir.join("gravecord.exe"), Some(hwnd))?;
+    close_running(&plan.dir.join("ddrt.exe"), Some(hwnd))?;
     install::install(archive, stub, plan, &mut |permille, label| {
         shared.permille.store(permille, Ordering::Relaxed);
         *shared.status.lock().unwrap() = label.to_owned();
@@ -646,7 +646,7 @@ fn run_install(
 pub fn close_running(exe: &Path, owner: Option<HWND>) -> anyhow::Result<()> {
     while !winsys::ask_to_close(exe, std::time::Duration::from_secs(8)) {
         if !dialog::ask_retry(owner) {
-            anyhow::bail!("gravecord is still running; close it and run setup again.");
+            anyhow::bail!("DDRT is still running; close it and run setup again.");
         }
     }
     Ok(())
@@ -976,7 +976,7 @@ pub fn run(start: Start) -> i32 {
             ShotPage::Error => {
                 app.page = Page::Failed;
                 app.error =
-                    "Could not replace C:\\Users\\example\\AppData\\Local\\Programs\\gravecord\\gravecord.exe: Access is denied. (os error 5)"
+                    "Could not replace C:\\Users\\example\\AppData\\Local\\Programs\\DDRT\\ddrt.exe: Access is denied. (os error 5)"
                         .into();
             }
             _ => {}
@@ -986,7 +986,7 @@ pub fn run(start: Start) -> i32 {
         let Ok(module) = GetModuleHandleW(None) else {
             return 1;
         };
-        let class = w!("GravecordSetup");
+        let class = w!("DdrtSetup");
         let icon = LoadImageW(
             Some(module.into()),
             PCWSTR(std::ptr::without_provenance(1)),

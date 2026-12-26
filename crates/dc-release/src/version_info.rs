@@ -75,10 +75,10 @@ pub fn rc(binary: &Binary) -> String {
     text
 }
 
-/// The version a build stamps: `GRAVECORD_BUILD_VERSION` (a nightly package) or the app's own, read from
+/// The version a build stamps: `DDRT_BUILD_VERSION` (a nightly package) or the app's own, read from
 /// `app/Cargo.toml` at `manifest`.
 pub fn build_version(manifest: &str) -> Option<String> {
-    if let Some(version) = std::env::var("GRAVECORD_BUILD_VERSION")
+    if let Some(version) = std::env::var("DDRT_BUILD_VERSION")
         .ok()
         .filter(|text| !text.trim().is_empty())
     {
@@ -106,18 +106,18 @@ mod tests {
     #[test]
     fn the_script_names_every_field_once() {
         let text = rc(&Binary {
-            description: "gravecord Setup",
-            internal_name: "gravecord-setup",
+            description: "DDRT Setup",
+            internal_name: "ddrt-setup",
             version: "0.3.0-nightly.1",
         });
         assert!(text.starts_with("1 VERSIONINFO\nFILEVERSION 0,3,0,0\n"));
         assert!(text.contains("FILEFLAGS 0x2L"));
         for field in [
             "\"CompanyName\", \"DDRT\"",
-            "\"FileDescription\", \"gravecord Setup\"",
+            "\"FileDescription\", \"DDRT Setup\"",
             "\"FileVersion\", \"0.3.0-nightly.1\"",
-            "\"InternalName\", \"gravecord-setup\"",
-            "\"OriginalFilename\", \"gravecord-setup.exe\"",
+            "\"InternalName\", \"ddrt-setup\"",
+            "\"OriginalFilename\", \"ddrt-setup.exe\"",
             "\"ProductName\", \"DDRT\"",
             "\"ProductVersion\", \"0.3.0-nightly.1\"",
             "GPL-3.0-or-later",
@@ -128,8 +128,8 @@ mod tests {
         }
         assert!(
             rc(&Binary {
-                description: "gravecord",
-                internal_name: "gravecord",
+                description: "discord developer rusttool",
+                internal_name: "ddrt",
                 version: "0.3.0",
             })
             .contains("FILEFLAGS 0x0L")
@@ -139,10 +139,10 @@ mod tests {
 
     #[test]
     fn the_version_comes_from_the_app_manifest() {
-        if std::env::var_os("GRAVECORD_BUILD_VERSION").is_some() {
+        if std::env::var_os("DDRT_BUILD_VERSION").is_some() {
             return;
         }
-        let manifest = "[package]\nname = \"gravecord\"\nversion = \"0.3.0\"\n";
+        let manifest = "[package]\nname = \"ddrt\"\nversion = \"0.3.0\"\n";
         assert_eq!(build_version(manifest).as_deref(), Some("0.3.0"));
         assert_eq!(build_version("[package]\n"), None);
     }

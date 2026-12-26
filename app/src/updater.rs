@@ -6,8 +6,8 @@
 //!
 //! gravecord has no Squirrel and puts no file of its own in a release. As P.T.'s updater does, it asks GitHub's REST API
 //! for the release (`/repos/{owner}/{repo}/releases/latest`; the Nightly channel that tester builds follow reads the
-//! rolling `nightly` pre-release at `/releases/tags/nightly`) and takes its `gravecord-setup.exe` asset with GitHub's
-//! upload digest. The repository is the workspace's unless the build names another (`GRAVECORD_UPDATE_REPOSITORY`;
+//! rolling `nightly` pre-release at `/releases/tags/nightly`) and takes its `ddrt-win-x64-setup.exe` asset with GitHub's
+//! upload digest. The repository is the workspace's unless the build names another (`DDRT_UPDATE_REPOSITORY`;
 //! testers cannot read a private one). The setup is downloaded into the app's data folder, checked against the digest
 //! and then against the Ed25519-signed update manifest `cargo xtask package` appends to it (`verify_signed`,
 //! `dc_release`, key in `release_key.rs`), and run silently with the installer's own arguments (`docs/installer.md`).
@@ -45,7 +45,7 @@ use std::time::Duration;
 use tokio::sync::mpsc::UnboundedSender;
 
 /// The stable channel's feed for the workspace's repository, as [`Channel::feed`] builds it: `update.json` of the
-/// latest release. `GRAVECORD_UPDATE_FEED` or the `update.feed` storage key replace the channel's feed.
+/// latest release. `DDRT_UPDATE_FEED` or the `update.feed` storage key replace the channel's feed.
 #[cfg(test)]
 pub const DEFAULT_FEED: &str =
     "https://api.github.com/repos/BlowMyKindAway/DDRT-Custom-Client-Rust/releases/latest";
@@ -79,20 +79,20 @@ const MAX_REDIRECTS: usize = 5;
 /// This build's version: the package's, or the stamped one `cargo xtask package --channel nightly` gave a tester
 /// build (`0.0.0-nightly.202611171830`).
 pub fn current_version() -> Version {
-    let text = option_env!("GRAVECORD_BUILD_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
+    let text = option_env!("DDRT_BUILD_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
     Version::parse(text).expect("the build version is a valid version")
 }
 
 /// Whether this is a tester build (`cargo xtask package --channel nightly`): it follows the nightly feed by default and
 /// always keeps a log file (`crate::logging::start_tester_file`).
 pub fn tester_build() -> bool {
-    option_env!("GRAVECORD_CHANNEL") == Some("nightly")
+    option_env!("DDRT_CHANNEL") == Some("nightly")
 }
 
-/// The repository whose releases carry the feeds: `GRAVECORD_UPDATE_REPOSITORY` at build time (testers cannot read a
+/// The repository whose releases carry the feeds: `DDRT_UPDATE_REPOSITORY` at build time (testers cannot read a
 /// private repository's releases, so a tester build may name a public one), else the workspace's.
 pub fn repository() -> &'static str {
-    option_env!("GRAVECORD_UPDATE_REPOSITORY").unwrap_or(env!("CARGO_PKG_REPOSITORY"))
+    option_env!("DDRT_UPDATE_REPOSITORY").unwrap_or(env!("CARGO_PKG_REPOSITORY"))
 }
 
 /// Which builds an install follows.
@@ -362,9 +362,9 @@ pub struct AppImageAssets {
     pub manifest: Url,
 }
 
-/// Whether `name` is a release's AppImage for this machine (`gravecord-<version>-x86_64.AppImage`).
+/// Whether `name` is a release's AppImage for this machine (`ddrt-<version>-x86_64.AppImage`).
 fn is_appimage_asset(name: &str) -> bool {
-    name.starts_with("gravecord-")
+    name.starts_with("ddrt-")
         && name.ends_with(&format!("-{}.AppImage", std::env::consts::ARCH))
 }
 
@@ -797,7 +797,7 @@ pub fn verify_file(path: &Path, size: u64, sha256: &[u8; 32]) -> Result<()> {
 }
 
 fn final_name(version: &Version) -> String {
-    format!("gravecord-setup-{version}.exe")
+    format!("ddrt-setup-{version}.exe")
 }
 
 /// Where the bytes of `done` are kept while it downloads.
@@ -1283,9 +1283,9 @@ fn detached_launch(path: &Path, args: &[OsString], window: SetupWindow) -> std::
     let mut command = std::process::Command::new(path);
     command
         .args(args)
-        .env("GRAVECORD_SETUP_SPLASH", flag(!window.hidden))
-        .env("GRAVECORD_SETUP_INACTIVE", flag(window.inactive))
-        .env("GRAVECORD_SETUP_APP_IN_USE", flag(window.app_in_use))
+        .env("DDRT_SETUP_SPLASH", flag(!window.hidden))
+        .env("DDRT_SETUP_INACTIVE", flag(window.inactive))
+        .env("DDRT_SETUP_APP_IN_USE", flag(window.app_in_use))
         .creation_flags(
             CREATE_NEW_PROCESS_GROUP
                 | DETACHED_PROCESS
@@ -1572,7 +1572,7 @@ fn set_state(state: State) {
 
 /// The feed address in force: the environment, then the `update.feed` storage key, then the channel's feed.
 pub fn configured_feed() -> Result<Url> {
-    let text = std::env::var("GRAVECORD_UPDATE_FEED")
+    let text = std::env::var("DDRT_UPDATE_FEED")
         .ok()
         .or_else(|| {
             crate::storage::get("update.feed").and_then(|value| value.as_str().map(str::to_owned))
@@ -1599,7 +1599,7 @@ pub fn quit_and_install() -> Result<()> {
         );
     }
     let exe = std::env::current_exe()?;
-    let dir = installed_dir(&exe).context("this copy of gravecord is not installed")?;
+    let dir = installed_dir(&exe).context("this copy of DDRT is not installed")?;
     apply_with(
         &ready,
         &dir,

@@ -1401,14 +1401,14 @@ impl Root {
                             .text_size(px(12.))
                             .line_height(px(16.))
                             .text_color(color("--text-muted"))
-                            .child(if def.origin == Origin::Gravecord {
-                                "Made for gravecord".to_owned()
+                            .child(if def.origin == Origin::Ddrt {
+                                "Made for DDRT".to_owned()
                             } else {
                                 format!("Based on {}'s {}", def.origin.name(), def.source)
                             }),
                     )
                     // Vencord's plugin modal names the original's authors; here they follow its source.
-                    .when(def.origin != Origin::Gravecord, |column| {
+                    .when(def.origin != Origin::Ddrt, |column| {
                         column.child(
                             div()
                                 .text_size(px(12.))
@@ -2116,7 +2116,7 @@ impl Root {
     fn save_backup(&mut self, cx: &mut Context<Self>) {
         let directory = crate::storage::home_dir().unwrap_or_default();
         let name = format!(
-            "gravecord-plugins-{}.json",
+            "ddrt-plugins-{}.json",
             chrono::Local::now().format("%Y-%m-%d")
         );
         let body =

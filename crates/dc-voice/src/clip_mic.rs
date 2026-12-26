@@ -617,7 +617,7 @@ mod tests {
 
         let snap = recorder.snapshot_at(52_100).expect("snapshot");
         let dir = std::env::temp_dir().join(format!(
-            "gravecord-clip-mic-sync-{}",
+            "ddrt-clip-mic-sync-{}",
             std::process::id()
         ));
         let path = dir.join("sync.mp4");

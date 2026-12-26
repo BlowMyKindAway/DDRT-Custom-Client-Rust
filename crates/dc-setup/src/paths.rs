@@ -104,8 +104,8 @@ impl Protected {
         let var = |name: &str| std::env::var_os(name).map(PathBuf::from);
         Self {
             data_dirs: var("LOCALAPPDATA")
-                .map(|dir| dir.join("gravecord"))
                 .into_iter()
+                .flat_map(|dir| [dir.join("ddrt"), dir.join("ddrt")])
                 .collect(),
             profile: var("USERPROFILE"),
             system: ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)"]
@@ -176,7 +176,7 @@ fn check_spelling(dir: &Path, protected: &Protected) -> Result<(), String> {
     for data in &protected.data_dirs {
         if is_within(dir, &canonical_lenient(data)) {
             return Err(format!(
-                "{} holds your gravecord settings and sign-in; pick another folder.",
+                "{} holds your DDRT settings and sign-in; pick another folder.",
                 data.display()
             ));
         }
@@ -410,7 +410,7 @@ mod tests {
     fn default_location_is_under_programs() {
         assert_eq!(
             default_install_dir(Path::new(r"C:\Users\x\AppData\Local")),
-            PathBuf::from(r"C:\Users\x\AppData\Local\Programs\gravecord")
+            PathBuf::from(r"C:\Users\x\AppData\Local\Programs\DDRT")
         );
     }
 
@@ -419,7 +419,7 @@ mod tests {
         let docs = Path::new(r"C:\Users\x\Documents");
         assert_eq!(
             resolve_install_dir(docs, true, false),
-            docs.join("gravecord")
+            docs.join("DDRT")
         );
         assert_eq!(resolve_install_dir(docs, false, false), docs);
         assert_eq!(resolve_install_dir(docs, true, true), docs);
@@ -429,13 +429,13 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn install_dir_checks() {
-        assert!(check_install_dir(Path::new(r"C:\Users\x\Apps\gravecord")).is_ok());
-        assert!(check_install_dir(Path::new(r"D:\games\gravecord")).is_ok());
+        assert!(check_install_dir(Path::new(r"C:\Users\x\Apps\DDRT")).is_ok());
+        assert!(check_install_dir(Path::new(r"D:\games\DDRT")).is_ok());
         for bad in [
-            r"gravecord",
+            r"ddrt",
             r"C:\",
             r"C:\Windows",
-            r"c:\program files\gravecord",
+            r"c:\program files\ddrt",
             r"C:\Program Files (x86)",
             r"C:\a\..\b",
         ] {
@@ -532,7 +532,7 @@ mod tests {
     #[cfg(windows)]
     fn protected() -> Protected {
         Protected {
-            data_dirs: vec![PathBuf::from(r"C:\Users\x\AppData\Local\gravecord")],
+            data_dirs: vec![PathBuf::from(r"C:\Users\x\AppData\Local\ddrt")],
             profile: Some(PathBuf::from(r"C:\Users\x")),
             system: vec![PathBuf::from(r"C:\Windows")],
         }
@@ -544,8 +544,8 @@ mod tests {
     fn data_folder_profile_root_drives_and_system_folders_are_refused() {
         let protected = protected();
         for bad in [
-            r"C:\Users\x\AppData\Local\gravecord",
-            r"c:/users/X/appdata/local/GRAVECORD/inner",
+            r"C:\Users\x\AppData\Local\ddrt",
+            r"c:/users/X/appdata/local/ddrt/inner",
             r"C:\Users\x",
             r"c:\users\x\\",
             r"C:\Users",
@@ -553,7 +553,7 @@ mod tests {
             r"C:\",
             r"D:\",
             r"C:\Windows\System32",
-            r"C:\Program Files\gravecord",
+            r"C:\Program Files\DDRT",
         ] {
             assert!(
                 check_install_dir_against(Path::new(bad), &protected).is_err(),
@@ -561,9 +561,9 @@ mod tests {
             );
         }
         for good in [
-            r"C:\Users\x\Documents\gravecord",
-            r"C:\Users\x\AppData\Local\Programs\gravecord",
-            r"C:\Users\x\AppData\Local\gravecord2",
+            r"C:\Users\x\Documents\DDRT",
+            r"C:\Users\x\AppData\Local\Programs\DDRT",
+            r"C:\Users\x\AppData\Local\ddrt2",
             r"D:\apps\ünï code",
         ] {
             assert!(
@@ -576,13 +576,13 @@ mod tests {
     // Windows paths: drive letters, backslashes and the system folders.
     #[cfg(windows)]
     #[test]
-    fn silent_style_resolution_appends_gravecord_to_a_busy_folder_and_refuses_the_rest() {
+    fn silent_style_resolution_appends_ddrt_to_a_busy_folder_and_refuses_the_rest() {
         let base = std::env::temp_dir().join(format!("gc-resolve-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let docs = base.join("Documents");
         std::fs::create_dir_all(&docs).unwrap();
         let protected = Protected {
-            data_dirs: vec![base.join("Local").join("gravecord")],
+            data_dirs: vec![base.join("Local").join("ddrt")],
             profile: Some(base.clone()),
             system: vec![],
         };
@@ -596,17 +596,17 @@ mod tests {
         std::fs::write(docs.join("report.txt"), "x").unwrap();
         assert_eq!(
             resolve_against(&docs, &protected).unwrap(),
-            docs.join("gravecord")
+            docs.join("DDRT")
         );
         // An earlier install of ours is reused.
         std::fs::write(docs.join(MANIFEST), "version 1\n").unwrap();
         assert_eq!(resolve_against(&docs, &protected).unwrap(), docs);
         // The folder holding the data folder resolves into the data folder and is refused; so is the profile root.
         let local = base.join("Local");
-        std::fs::create_dir_all(local.join("gravecord")).unwrap();
+        std::fs::create_dir_all(local.join("ddrt")).unwrap();
         std::fs::write(local.join("other"), "x").unwrap();
         assert!(resolve_against(&local, &protected).is_err());
-        assert!(resolve_against(&local.join("gravecord"), &protected).is_err());
+        assert!(resolve_against(&local.join("ddrt"), &protected).is_err());
         assert!(resolve_against(&base, &protected).is_err());
         let _ = std::fs::remove_dir_all(&base);
     }

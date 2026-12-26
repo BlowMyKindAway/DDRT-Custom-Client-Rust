@@ -404,7 +404,7 @@ mod tests {
     #[test]
     fn gst_env_summary_classifies_appimage_paths_without_leaking_values() {
         let vars = HashMap::from([
-            ("APPIMAGE", "/home/alice/Applications/gravecord.AppImage"),
+            ("APPIMAGE", "/home/alice/Applications/ddrt.AppImage"),
             ("APPDIR", "/tmp/.mount_gravec123/"),
             (
                 "GST_PLUGIN_SCANNER_1_0",

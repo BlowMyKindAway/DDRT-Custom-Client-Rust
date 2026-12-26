@@ -10,7 +10,7 @@
 //!
 //! Granting is the user's decision: a capture build (`--features capture`, the parity and test harness) never
 //! sends an `authorize: true` POST, and does not post the Cancel button's `authorize: false` either; it answers the
-//! page as the close button does. `GRAVECORD_ALLOW_AUTHORIZE` lifts that for a deliberate run.
+//! page as the close button does. `DDRT_ALLOW_AUTHORIZE` lifts that for a deliberate run.
 
 use super::oauth_spec::{self as spec, P};
 use super::{Root, avatar_source, color, icon};
@@ -661,7 +661,7 @@ pub(super) fn at_end(max_scroll: f32, scrolled: f32) -> bool {
 
 /// Whether the account's own `Authorize` and the Cancel button's deny may be posted from this build.
 pub(super) fn grants_allowed() -> bool {
-    !cfg!(feature = "capture") || std::env::var_os("GRAVECORD_ALLOW_AUTHORIZE").is_some()
+    !cfg!(feature = "capture") || std::env::var_os("DDRT_ALLOW_AUTHORIZE").is_some()
 }
 
 // --- the messages ------------------------------------------------------------------------------------------------
@@ -2707,7 +2707,7 @@ impl Root {
         let want_title = self.activities.oauth.is_some();
         if want_title != self.activities.oauth_title_active {
             self.activities.oauth_title_active = want_title;
-            let restored = super::plugin_hooks::title::window_base_title("Gravecord");
+            let restored = super::plugin_hooks::title::window_base_title("DDRT");
             if !want_title {
                 self.plugin_window_title = Some(restored.clone());
             }

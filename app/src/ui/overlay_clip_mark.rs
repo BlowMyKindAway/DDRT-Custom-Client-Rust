@@ -11,7 +11,7 @@ type Point = (f32, f32);
 /// A cubic curve (start, two controls, end) in the ghost and in the clapperboard.
 type Edge = ([Point; 4], [Point; 4]);
 
-/// The drawing's units are those of `gravecord_mark.svg`, 64 to a side. This is one of them in pixels.
+/// The drawing's units are those of `ddrt_mark.svg`, 64 to a side. This is one of them in pixels.
 const UNIT: f32 = 50. / 64.;
 const CENTER: Point = (32., 32.);
 

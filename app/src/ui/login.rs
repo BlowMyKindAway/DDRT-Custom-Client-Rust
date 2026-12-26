@@ -263,7 +263,7 @@ const CAPTCHA_RENDER_WAIT: Duration = Duration::from_secs(30);
 const CAPTCHA_BROWSER_OFFER: Duration = Duration::from_secs(10);
 
 /// Where the captcha is solved. The system browser by default: Discord accepts the tokens solved there, and refuses
-/// the ones solved in a WebView2 view of the same page with the same cookies and headers. `GRAVECORD_CAPTCHA_MODE`
+/// the ones solved in a WebView2 view of the same page with the same cookies and headers. `DDRT_CAPTCHA_MODE`
 /// picks one of the web view variants instead, for comparing them:
 /// - `webview`: the app's page at discord.com in the web view, with the client's user agent;
 /// - `no-ua`: the same page with WebView2's own user agent;
@@ -279,7 +279,7 @@ enum CaptchaMode {
 
 impl CaptchaMode {
     fn from_env() -> Self {
-        match std::env::var("GRAVECORD_CAPTCHA_MODE").as_deref() {
+        match std::env::var("DDRT_CAPTCHA_MODE").as_deref() {
             Ok("webview") => Self::WebView,
             Ok("no-ua") => Self::NoUserAgent,
             Ok("loopback-webview") => Self::LoopbackWebView,
@@ -500,7 +500,7 @@ impl LoginView {
     pub fn preview(&mut self, state: &str, cx: &mut Context<Self>) {
         self.frozen = true;
         // A capture draws the dialog as the official one looks, with the widget in its slot.
-        if std::env::var_os("GRAVECORD_CAPTCHA_MODE").is_none() {
+        if std::env::var_os("DDRT_CAPTCHA_MODE").is_none() {
             self.captcha_mode = CaptchaMode::WebView;
         }
         let fill = |this: &mut Self, cx: &mut Context<Self>| {

@@ -10,9 +10,9 @@ use std::{
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum IconSet {
     #[default]
-    Gravecord,
+    Ddrt,
     Original,
-    /// The user's own picture on the Home button; everywhere else the Gravecord artwork.
+    /// The user's own picture on the Home button; everywhere else the DDRT artwork.
     Custom,
 }
 impl IconSet {
@@ -20,19 +20,19 @@ impl IconSet {
         match name {
             Some("original") => Self::Original,
             Some("custom") => Self::Custom,
-            _ => Self::Gravecord,
+            _ => Self::Ddrt,
         }
     }
     /// The set whose files this one uses.
     fn artwork(self) -> Self {
         match self {
-            Self::Custom => Self::Gravecord,
+            Self::Custom => Self::Ddrt,
             set => set,
         }
     }
     pub fn name(self) -> &'static str {
         match self {
-            Self::Gravecord => "gravecord",
+            Self::Ddrt => "ddrt",
             Self::Original => "original",
             Self::Custom => "custom",
         }
@@ -51,14 +51,14 @@ pub fn select(set: IconSet) {
 }
 pub fn home_path() -> &'static str {
     match selected() {
-        IconSet::Gravecord | IconSet::Custom => "branding/gravecord/ui/rail_home.svg",
+        IconSet::Ddrt | IconSet::Custom => "branding/ddrt/ui/rail_home.svg",
         IconSet::Original => "icons/home.svg",
     }
 }
 pub fn preview(set: IconSet) -> Arc<Image> {
     let bytes: &'static [u8] = match set {
-        IconSet::Gravecord | IconSet::Custom => {
-            include_bytes!("../assets/branding/gravecord/app/gravecord_32.png")
+        IconSet::Ddrt | IconSet::Custom => {
+            include_bytes!("../assets/branding/ddrt/app/ddrt_32.png")
         }
         IconSet::Original => include_bytes!("../assets/branding/original/app/app_32.png"),
     };
@@ -86,9 +86,22 @@ pub fn custom_picture() -> Option<Arc<Image>> {
 
 /// The picture on the Home button in place of its glyph (`home_path`).
 pub fn home_picture() -> Option<Arc<Image>> {
-    (selected() == IconSet::Custom)
-        .then(custom_picture)
-        .flatten()
+    static DDRT_HOME: std::sync::OnceLock<Arc<Image>> = std::sync::OnceLock::new();
+    match selected() {
+        IconSet::Custom => custom_picture(),
+        IconSet::Ddrt => Some(
+            DDRT_HOME
+                .get_or_init(|| {
+                    Arc::new(Image::from_bytes(
+                        ImageFormat::Png,
+                        include_bytes!("../assets/branding/ddrt/app/ddrt_64.png")
+                            .to_vec(),
+                    ))
+                })
+                .clone(),
+        ),
+        IconSet::Original => None,
+    }
 }
 
 /// Keeps a copy of the picture at `source` as the custom one. Decodes: off the UI thread, with `custom_kept` after.
@@ -151,13 +164,13 @@ fn keep_picture(source: &Path, path: &Path) -> Option<()> {
 pub fn login_logo() -> Arc<Image> {
     Arc::new(Image::from_bytes(
         ImageFormat::Svg,
-        include_bytes!("../assets/branding/gravecord/login/mark_and_wordmark.svg").to_vec(),
+        include_bytes!("../assets/branding/ddrt/login/mark_and_wordmark.svg").to_vec(),
     ))
 }
 pub fn qr_logo() -> Arc<Image> {
     Arc::new(Image::from_bytes(
         ImageFormat::Png,
-        include_bytes!("../assets/branding/gravecord/app/gravecord_64.png").to_vec(),
+        include_bytes!("../assets/branding/ddrt/app/ddrt_64.png").to_vec(),
     ))
 }
 
@@ -207,7 +220,7 @@ fn ico_frame(bytes: &[u8], size: u32) -> Option<Vec<u8>> {
 pub fn app_pixels(set: IconSet, size: u32) -> Option<Vec<u8>> {
     let root = crate::find_assets()?;
     let file = match set {
-        IconSet::Gravecord | IconSet::Custom => "gravecord/app/gravecord.ico",
+        IconSet::Ddrt | IconSet::Custom => "ddrt/app/ddrt.ico",
         IconSet::Original => "original/app/app.ico",
     };
     decode_icon(&root.join("branding").join(file), size)
@@ -273,9 +286,12 @@ fn tray_image(
         .copied()
         .find(|(width, _)| *width >= size)
         .unwrap_or((80, "@5x"));
+    let dir = match set.artwork() {
+        IconSet::Ddrt | IconSet::Custom => "ddrt",
+        IconSet::Original => "original",
+    };
     let path = root.join(format!(
-        "branding/{}/systemtray/win32/{}{}.png",
-        set.artwork().name(),
+        "branding/{dir}/systemtray/win32/{}{}.png",
         icon.file(),
         suffix
     ));
@@ -323,20 +339,20 @@ mod tests {
                 .unwrap()
                 .into_rgba8();
                 let expected = (width, premultiplied(reference));
-                for set in [IconSet::Gravecord, IconSet::Original] {
+                for set in [IconSet::Ddrt, IconSet::Original] {
                     assert_eq!(tray_at(&root, set, icon, width).unwrap(), expected);
                 }
             }
             for icon in [Default, Unread] {
                 assert_ne!(
-                    tray_at(&root, IconSet::Gravecord, icon, width),
+                    tray_at(&root, IconSet::Ddrt, icon, width),
                     tray_at(&root, IconSet::Original, icon, width),
                 );
             }
         }
         assert_ne!(
-            tray_at(&root, IconSet::Gravecord, Connected, 16),
-            tray_at(&root, IconSet::Gravecord, Speaking, 16),
+            tray_at(&root, IconSet::Ddrt, Connected, 16),
+            tray_at(&root, IconSet::Ddrt, Speaking, 16),
         );
     }
 
@@ -344,7 +360,7 @@ mod tests {
     fn both_tray_sets_supply_all_states_at_each_optical_size() {
         use crate::tray::Icon::*;
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
-        for set in [IconSet::Gravecord, IconSet::Original] {
+        for set in [IconSet::Ddrt, IconSet::Original] {
             for icon in [Default, Unread, Connected, Speaking, Muted, Deafened] {
                 for width in [16, 20, 21, 22, 24, 29, 32, 40, 48, 64, 80] {
                     let (size, pixels) = tray_at(&root, set, icon, width).unwrap();
@@ -356,17 +372,17 @@ mod tests {
         }
     }
     #[test]
-    fn unset_or_unknown_icon_choice_defaults_to_gravecord() {
-        assert_eq!(IconSet::from_name(None), IconSet::Gravecord);
-        assert_eq!(IconSet::from_name(Some("future")), IconSet::Gravecord);
-        for set in [IconSet::Gravecord, IconSet::Original, IconSet::Custom] {
+    fn unset_or_unknown_icon_choice_defaults_to_ddrt() {
+        assert_eq!(IconSet::from_name(None), IconSet::Ddrt);
+        assert_eq!(IconSet::from_name(Some("future")), IconSet::Ddrt);
+        for set in [IconSet::Ddrt, IconSet::Original, IconSet::Custom] {
             assert_eq!(IconSet::from_name(Some(set.name())), set);
         }
     }
     #[test]
     fn both_icon_sets_show_the_official_badges_at_their_native_size() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
-        for set in [IconSet::Gravecord, IconSet::Original] {
+        for set in [IconSet::Ddrt, IconSet::Original] {
             for index in 0..11 {
                 let pixels = badge_at(&root, set, index).expect("valid native ICO frame");
                 assert_eq!(pixels.len(), 16 * 16 * 4);
@@ -383,7 +399,7 @@ mod tests {
             }
         }
         assert_eq!(
-            badge_at(&root, IconSet::Gravecord, 0),
+            badge_at(&root, IconSet::Ddrt, 0),
             badge_at(&root, IconSet::Original, 0)
         );
         assert!(ico_frame(&[0, 0, 1, 0, 255, 255], 16).is_none());
@@ -391,7 +407,7 @@ mod tests {
 
     #[test]
     fn a_custom_picture_is_kept_small_and_square_and_a_bad_file_falls_back() {
-        let dir = std::env::temp_dir().join(format!("gravecord-branding-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ddrt-branding-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (source, kept) = (dir.join("picture.png"), dir.join("kept/custom_icon.png"));
         // Red with a blue band on both ends: the middle square is all red.
@@ -432,7 +448,7 @@ mod tests {
         for icon in [crate::tray::Icon::Default, crate::tray::Icon::Unread] {
             let tray = tray_at(&root, IconSet::Custom, icon, 32);
             assert!(tray.is_some());
-            assert_eq!(tray, tray_at(&root, IconSet::Gravecord, icon, 32));
+            assert_eq!(tray, tray_at(&root, IconSet::Ddrt, icon, 32));
         }
     }
 }

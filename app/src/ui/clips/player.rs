@@ -1196,7 +1196,7 @@ mod tests {
         let captured = recorder.snapshot_at(3_000).unwrap();
         tap.finish();
         let id = uuid::Uuid::new_v4().to_string();
-        let path = std::env::temp_dir().join(format!("gravecord-player-{id}.mp4"));
+        let path = std::env::temp_dir().join(format!("ddrt-player-{id}.mp4"));
         let mut meta = dc_clips::ClipMetadata::new_manual(id, 1, "Test".into(), vec![]);
         captured.write(&path, &mut meta).unwrap();
         drop(captured);

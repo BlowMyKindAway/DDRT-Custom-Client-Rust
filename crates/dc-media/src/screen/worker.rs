@@ -3071,9 +3071,9 @@ mod tests {
     }
 
     #[test]
-    fn only_a_share_that_excludes_gravecord_has_its_media_mixed_in() {
+    fn only_a_share_that_excludes_ddrt_has_its_media_mixed_in() {
         let system = AudioSelection::default();
-        let own = "gravecord";
+        let own = "ddrt";
         // A display, or one of gravecord's own windows: the loopback leaves gravecord out, its media is added.
         for window_pid in [None, Some(100)] {
             assert!(carries_app_audio(
@@ -3092,14 +3092,14 @@ mod tests {
             mode: AudioMode::Only,
             apps: vec!["firefox".into()],
         };
-        let without_gravecord = AudioSelection {
+        let without_ddrt = AudioSelection {
             mode: AudioMode::System,
             apps: vec![own.into()],
         };
         // On Linux the application choice decides; elsewhere the system cannot tell applications apart.
         let expected = !cfg!(target_os = "linux");
         assert_eq!(carries_app_audio(None, &only_firefox, own), expected);
-        assert_eq!(carries_app_audio(None, &without_gravecord, own), expected);
+        assert_eq!(carries_app_audio(None, &without_ddrt, own), expected);
         assert!(!own_binary().is_empty());
     }
 

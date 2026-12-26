@@ -30,7 +30,7 @@ pub const EVENT_VOLUME: f32 = 0.4;
 
 /// Tests, capture runs and inert runs never reach a speaker. A shipped build is none of the three.
 pub(crate) fn silenced() -> bool {
-    cfg!(test) || storage::is_capture_run() || std::env::var_os("GRAVECORD_INERT").is_some()
+    cfg!(test) || storage::is_capture_run() || std::env::var_os("DDRT_INERT").is_some()
 }
 
 /// The voice message player. It reads its silent switch once, on first use, so every caller takes it from here: a
@@ -585,7 +585,7 @@ pub(crate) fn play_external_cached(cache_name: &str, url: &str, volume: f32) -> 
     let waiting = handle.clone();
     let since = eviction_generation();
     let _ = std::thread::Builder::new()
-        .name("gravecord-plugin-sound".into())
+        .name("ddrt-plugin-sound".into())
         .spawn(move || {
             if let Ok(decoded) = load_external_cached_since(&cache_key, &fetch_url, since)
                 && !waiting.is_stopped()
@@ -618,7 +618,7 @@ pub(crate) fn play_external_loop(cache_name: &str, url: &str, initial_gain: f32)
     let waiting = handle.clone();
     let since = eviction_generation();
     let _ = std::thread::Builder::new()
-        .name("gravecord-loop-sound".into())
+        .name("ddrt-loop-sound".into())
         .spawn(move || {
             let decoded = if let Some(bytes) =
                 external_disk_path(&cache_key).and_then(|p| std::fs::read(p).ok())
@@ -712,7 +712,7 @@ fn play_local_file(
     let path_buf = path.to_path_buf();
     let waiting = handle.clone();
     let _ = std::thread::Builder::new()
-        .name("gravecord-custom-sound".into())
+        .name("ddrt-custom-sound".into())
         .spawn(move || {
             let Ok(bytes) = std::fs::read(&path_buf) else {
                 return;
@@ -773,7 +773,7 @@ fn play_inner(sound: &str, mut volume: f32, output: Output, looped: bool) -> Han
     }
     let waiting = handle.clone();
     let spawned = std::thread::Builder::new()
-        .name("gravecord-sound".into())
+        .name("ddrt-sound".into())
         .spawn(move || match load(file) {
             Ok(decoded) => {
                 let decoded = Arc::new(decoded);
@@ -921,7 +921,7 @@ pub fn prefetch_call_sounds() {
             "disconnect",
         ];
         let _ = std::thread::Builder::new()
-            .name("gravecord-sound-prefetch".into())
+            .name("ddrt-sound-prefetch".into())
             .spawn(|| {
                 let pack = current_pack();
                 for sound in CALL_SOUNDS {
@@ -1385,7 +1385,7 @@ mod tests {
     }
 
     /// Fetches the sounds the Voice & Video list names from discord.com, decodes them and checks what comes out. It
-    /// plays nothing. Needs the network, so it only runs when asked: `cargo test -p gravecord -- --ignored real_sounds`.
+    /// plays nothing. Needs the network, so it only runs when asked: `cargo test -p ddrt -- --ignored real_sounds`.
     #[test]
     #[ignore = "fetches from discord.com"]
     fn real_sounds_download_and_decode() {

@@ -1265,7 +1265,7 @@ mod tests {
 
         for name in [
             "",
-            "gravecord-net",
+            "ddrt-net",
             "dc-hotkey",
             "dc-hotkey-keys",
             "dc-voice-devices",

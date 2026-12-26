@@ -73,7 +73,7 @@ pub(super) fn open_paths(
         let _ = cx;
         let (tx, rx) = oneshot::channel();
         let spawn = std::thread::Builder::new()
-            .name("gravecord-open-dialog".into())
+            .name("ddrt-open-dialog".into())
             .spawn(move || {
                 let result = win::open_paths(options, filters);
                 let _ = tx.send(result);
@@ -131,7 +131,7 @@ pub(super) fn save_path_with(
         let suggested_name = suggested_name.map(str::to_owned);
         let (tx, rx) = oneshot::channel();
         let spawn = std::thread::Builder::new()
-            .name("gravecord-save-dialog".into())
+            .name("ddrt-save-dialog".into())
             .spawn(move || {
                 let result = win::save_path(&directory, suggested_name.as_deref(), &filters);
                 let _ = tx.send(result);
@@ -364,7 +364,7 @@ mod tests {
         let json = JSON_FILTERS.first().map(|filter| filter.spec);
         let all = ALL_FILTERS.first().map(|filter| filter.spec);
         assert_eq!(
-            default_extension(Some("gravecord-plugins-2026-11-20.json"), json).as_deref(),
+            default_extension(Some("ddrt-plugins-2026-11-20.json"), json).as_deref(),
             Some("json")
         );
         assert_eq!(

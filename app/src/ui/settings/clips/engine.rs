@@ -1776,7 +1776,7 @@ mod tests {
         }
         meta.timeline = snap.speaking_timeline.clone();
         let dir = std::env::temp_dir().join(format!(
-            "gravecord-clip-mic-app-{}-{label}",
+            "ddrt-clip-mic-app-{}-{label}",
             std::process::id()
         ));
         let path = dir.join(format!("{label}.mp4"));

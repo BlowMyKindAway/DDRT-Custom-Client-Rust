@@ -1,5 +1,5 @@
 //! `cargo xtask package-linux [--channel nightly] [--allow-dirty] [--arch] [--appimage] [--release] [--unsigned]`, run on
-//! Linux: builds the release app and writes `gravecord-dist/linux/gravecord-<version>-x86_64-linux.tar.gz`, a folder holding the
+//! Linux: builds the release app and writes `ddrt-dist/linux/gravecord-<version>-x86_64-linux.tar.gz`, a folder holding the
 //! `gravecord` binary, `app/assets` beside it (where the app looks for them), the icon, the desktop entry, the licence
 //! and an install script for the user's own menu.
 //!
@@ -10,7 +10,7 @@
 //!   which the app's updater reads from the repository's GitHub release (`latest`, or `nightly` for `--channel
 //!   nightly`), and `.manifest`, its update manifest signed with the release key as the Windows setup's is: the app
 //!   replaces itself only with an AppImage that manifest names. AppImage managers read the `.zsync` too.
-//!   `GRAVECORD_APPIMAGE_CONTAINER=none` runs the scripts here instead, for a CI job already in that container.
+//!   `DDRT_APPIMAGE_CONTAINER=none` runs the scripts here instead, for a CI job already in that container.
 //!
 //! - `--release` is `--arch --appimage`: every Linux release file in one run.
 //!
@@ -18,10 +18,10 @@
 //!
 //! The source checks are the Windows package's: a clean tree on `integration` or `main`, or `--allow-dirty` for a
 //! local test package, stamped dirty. `--channel nightly` stamps the version and channel as there and writes to
-//! `gravecord-dist/nightly/linux`. With `--appimage` the release key (`GRAVECORD_RELEASE_KEYS`, else
-//! `~/gravecord-release-keys`) must be the one `app/src/release_key.rs` holds, as for `cargo xtask package`;
+//! `ddrt-dist/nightly/linux`. With `--appimage` the release key (`DDRT_RELEASE_KEYS`, else
+//! `~/ddrt-release-keys`) must be the one `app/src/release_key.rs` holds, as for `cargo xtask package`;
 //! `--unsigned` makes the AppImage without a key and without its `.manifest`, so no copy updates to it.
-//! `GRAVECORD_DIST_DIR`, `GRAVECORD_PACKAGE_SKIP_BUILD` and `GRAVECORD_UPDATE_REPOSITORY` work as they do there.
+//! `DDRT_DIST_DIR`, `DDRT_PACKAGE_SKIP_BUILD` and `DDRT_UPDATE_REPOSITORY` work as they do there.
 
 use crate::package;
 use anyhow::{Context, Result, bail};
@@ -29,11 +29,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const TARGET_DIR: &str = "target/dist-linux";
-const NAME: &str = "gravecord";
+const NAME: &str = "ddrt";
 
 /// The desktop entry every Linux package carries (the PKGBUILD's source build reads the same file). `Exec` and `Icon`
 /// name the installed program and icon, which the archive's install script rewrites to its folder.
-const DESKTOP_ENTRY: &str = include_str!("../../packaging/linux/gravecord.desktop");
+const DESKTOP_ENTRY: &str = include_str!("../../packaging/linux/ddrt.desktop");
 
 /// Desktop entry with LF line endings even when checked out with CRLF on Windows.
 fn desktop_entry() -> String {
@@ -47,11 +47,11 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd)
 apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 mkdir -p "$apps"
-sed -e "s|^Exec=gravecord|Exec=\"$here/gravecord\"|" -e "s|^Icon=gravecord|Icon=$here/gravecord.png|" \
-  "$here/gravecord.desktop" > "$apps/gravecord.desktop"
-command -v xdg-mime >/dev/null && xdg-mime default gravecord.desktop x-scheme-handler/discord || true
+sed -e "s|^Exec=ddrt|Exec=\"$here/ddrt\"|" -e "s|^Icon=ddrt|Icon=$here/ddrt.png|" \
+  "$here/ddrt.desktop" > "$apps/ddrt.desktop"
+command -v xdg-mime >/dev/null && xdg-mime default ddrt.desktop x-scheme-handler/discord || true
 command -v update-desktop-database >/dev/null && update-desktop-database "$apps" || true
-echo "installed $apps/gravecord.desktop"
+echo "installed $apps/ddrt.desktop"
 "#;
 
 /// The binary is position independent and holds about half a million addresses the loader adjusts at start. The
@@ -59,7 +59,7 @@ echo "installed $apps/gravecord.desktop"
 /// reads into memory. glibc 2.36 and later load it, and the build already needs a newer one.
 fn build_args() -> Vec<&'static str> {
     let mut args = vec!["rustc", "--release", "-j", "4", "--target-dir", TARGET_DIR];
-    args.extend(["-p", "gravecord", "--bin", "gravecord"]);
+    args.extend(["-p", "ddrt", "--bin", "ddrt"]);
     args.extend(["--", "-C", "link-arg=-Wl,-z,pack-relative-relocs"]);
     args
 }
@@ -68,16 +68,16 @@ fn build(repo: &Path, nightly: Option<&str>, commit: &str, dirty: bool) -> Resul
     let mut command = Command::new("cargo");
     match nightly {
         Some(version) => command
-            .env("GRAVECORD_CHANNEL", "nightly")
-            .env("GRAVECORD_BUILD_VERSION", version),
+            .env("DDRT_CHANNEL", "nightly")
+            .env("DDRT_BUILD_VERSION", version),
         None => command
-            .env_remove("GRAVECORD_CHANNEL")
-            .env_remove("GRAVECORD_BUILD_VERSION"),
+            .env_remove("DDRT_CHANNEL")
+            .env_remove("DDRT_BUILD_VERSION"),
     };
     let status = command
         .current_dir(repo)
-        .env("GRAVECORD_BUILD_COMMIT", commit)
-        .env("GRAVECORD_BUILD_DIRTY", if dirty { "1" } else { "0" })
+        .env("DDRT_BUILD_COMMIT", commit)
+        .env("DDRT_BUILD_DIRTY", if dirty { "1" } else { "0" })
         .env("CARGO_BUILD_JOBS", "4")
         .args(build_args())
         .status()
@@ -110,8 +110,8 @@ fn stage(dir: &Path, binary: &Path, assets: &Path, icon: &Path, license: &Path) 
     std::fs::copy(binary, dir.join(NAME))?;
     make_executable(&dir.join(NAME))?;
     package::mirror(assets, &dir.join("app").join("assets"))?;
-    std::fs::copy(icon, dir.join("gravecord.png"))?;
-    std::fs::write(dir.join("gravecord.desktop"), desktop_entry())?;
+    std::fs::copy(icon, dir.join("ddrt.png"))?;
+    std::fs::write(dir.join("ddrt.desktop"), desktop_entry())?;
     std::fs::copy(license, dir.join("LICENSE"))?;
     std::fs::write(dir.join("install.sh"), INSTALL_SCRIPT)?;
     make_executable(&dir.join("install.sh"))?;
@@ -135,14 +135,14 @@ fn update_information(repository: &str, nightly: bool) -> Result<String> {
         .context("the update repository is not owner/name")?;
     let tag = if nightly { "nightly" } else { "latest" };
     Ok(format!(
-        "gh-releases-zsync|{owner}|{name}|{tag}|gravecord-*-x86_64.AppImage.zsync"
+        "gh-releases-zsync|{owner}|{name}|{tag}|ddrt-*-x86_64.AppImage.zsync"
     ))
 }
 
-/// The repository whose releases the app checks (`app/src/updater.rs`): `GRAVECORD_UPDATE_REPOSITORY`, else the
+/// The repository whose releases the app checks (`app/src/updater.rs`): `DDRT_UPDATE_REPOSITORY`, else the
 /// workspace's.
 fn update_repository(repo: &Path) -> Result<String> {
-    if let Ok(named) = std::env::var("GRAVECORD_UPDATE_REPOSITORY")
+    if let Ok(named) = std::env::var("DDRT_UPDATE_REPOSITORY")
         && !named.is_empty()
     {
         return Ok(named);
@@ -167,8 +167,8 @@ fn arch_package(repo: &Path, dist: &Path, staged: &Path, version: &str) -> Resul
     // Only repackaged: the build machine need not have the runtime dependencies (--nodeps).
     match Command::new("makepkg")
         .current_dir(&work)
-        .env("GRAVECORD_PREBUILT", &staged)
-        .env("GRAVECORD_PKGVER", pkgver(version))
+        .env("DDRT_PREBUILT", &staged)
+        .env("DDRT_PKGVER", pkgver(version))
         .env("PKGDEST", &dist)
         .env("BUILDDIR", work.join("build"))
         .env_remove("SRCDEST")
@@ -177,7 +177,7 @@ fn arch_package(repo: &Path, dist: &Path, staged: &Path, version: &str) -> Resul
     {
         Ok(status) if status.success() => {
             let package = dist.join(format!(
-                "gravecord-{}-1-x86_64.pkg.tar.zst",
+                "ddrt-{}-1-x86_64.pkg.tar.zst",
                 pkgver(version)
             ));
             println!("arch: {}", package.display());
@@ -186,7 +186,7 @@ fn arch_package(repo: &Path, dist: &Path, staged: &Path, version: &str) -> Resul
         Ok(_) => bail!("makepkg failed"),
         Err(_) => {
             println!(
-                "makepkg is not on PATH: run `GRAVECORD_PREBUILT={} GRAVECORD_PKGVER={} makepkg -d` in {}",
+                "makepkg is not on PATH: run `DDRT_PREBUILT={} DDRT_PKGVER={} makepkg -d` in {}",
                 staged.display(),
                 pkgver(version),
                 work.display()
@@ -238,11 +238,11 @@ fn appimage(
     nightly: bool,
     key: Option<&ed25519_dalek::SigningKey>,
 ) -> Result<Vec<PathBuf>> {
-    let name = format!("gravecord-{version}-x86_64.AppImage");
+    let name = format!("ddrt-{version}-x86_64.AppImage");
     // quick-sharun takes the output folder's AppImage as the one it made: an older one there would be taken instead.
     for entry in std::fs::read_dir(dist)?.flatten() {
         let file = entry.file_name().to_string_lossy().into_owned();
-        if file.starts_with("gravecord-")
+        if file.starts_with("ddrt-")
             && (file.ends_with("-x86_64.AppImage")
                 || file.ends_with("-x86_64.AppImage.zsync")
                 || file.ends_with("-x86_64.AppImage.manifest"))
@@ -263,7 +263,7 @@ fn appimage(
     if nightly {
         settings.push(("DEVEL_RELEASE", "1".to_owned()));
     }
-    let engine = std::env::var("GRAVECORD_APPIMAGE_CONTAINER").ok();
+    let engine = std::env::var("DDRT_APPIMAGE_CONTAINER").ok();
     let status = if engine.as_deref() == Some("none") {
         let mut command = Command::new("sh");
         command
@@ -285,7 +285,7 @@ fn appimage(
                         .is_ok_and(|output| output.status.success())
                 })
                 .context(
-                    "--appimage needs podman or docker (or GRAVECORD_APPIMAGE_CONTAINER=none)",
+                    "--appimage needs podman or docker (or DDRT_APPIMAGE_CONTAINER=none)",
                 )?
                 .to_owned(),
         };
@@ -387,9 +387,9 @@ pub fn run_args(repo: &Path, args: &[&str]) -> Result<()> {
         bail!("package-linux builds the Linux release and runs on Linux");
     }
     let source = package::read_source(repo)?;
-    let skip_build = std::env::var_os("GRAVECORD_PACKAGE_SKIP_BUILD").is_some();
+    let skip_build = std::env::var_os("DDRT_PACKAGE_SKIP_BUILD").is_some();
     if skip_build && !allow_dirty {
-        bail!("GRAVECORD_PACKAGE_SKIP_BUILD needs --allow-dirty");
+        bail!("DDRT_PACKAGE_SKIP_BUILD needs --allow-dirty");
     }
     let mut dirty = package::verdict(&source, allow_dirty)? || skip_build;
     // The AppImage updates itself and checks its manifest against the key the app is built with.
@@ -404,7 +404,7 @@ pub fn run_args(repo: &Path, args: &[&str]) -> Result<()> {
         // A nightly's version is stamped into the binary when it is built: a reused one names another, and the
         // AppImage it went into would offer itself as an update forever.
         bail!(
-            "GRAVECORD_PACKAGE_SKIP_BUILD cannot make a nightly: its version is stamped at build time"
+            "DDRT_PACKAGE_SKIP_BUILD cannot make a nightly: its version is stamped at build time"
         );
     }
     let base = package::app_version(repo)?;
@@ -423,7 +423,7 @@ pub fn run_args(repo: &Path, args: &[&str]) -> Result<()> {
     }
     let binary = repo.join(TARGET_DIR).join("release").join(NAME);
     let assets = repo.join("app/assets");
-    let icon = repo.join("app/assets/branding/gravecord/app/gravecord_256.png");
+    let icon = repo.join("app/assets/branding/ddrt/app/ddrt_256.png");
     let license = repo.join("LICENSE");
     let dist = if nightly {
         package::dist_dir(repo).join("nightly").join("linux")
@@ -434,7 +434,7 @@ pub fn run_args(repo: &Path, args: &[&str]) -> Result<()> {
     println!("version: {version}");
     println!("{}", package::commit_line(&source.commit, dirty));
 
-    let folder = format!("gravecord-{version}-x86_64-linux");
+    let folder = format!("ddrt-{version}-x86_64-linux");
     let staged = dist.join(&folder);
     stage(&staged, &binary, &assets, &icon, &license)?;
     let archive: PathBuf = dist.join(format!("{folder}.tar.gz"));
@@ -480,12 +480,12 @@ mod tests {
     fn the_desktop_entry_opens_discord_links() {
         let entry = desktop_entry();
         assert!(entry.starts_with("[Desktop Entry]\n"));
-        assert!(entry.contains("\nExec=gravecord --url -- %u\n"));
+        assert!(entry.contains("\nExec=ddrt --url -- %u\n"));
         assert!(entry.contains("\nMimeType=x-scheme-handler/discord;\n"));
-        assert!(entry.contains("\nIcon=gravecord\n"));
+        assert!(entry.contains("\nIcon=ddrt\n"));
         // The install script rewrites exactly these two lines.
-        assert!(INSTALL_SCRIPT.contains("s|^Exec=gravecord|"));
-        assert!(INSTALL_SCRIPT.contains("s|^Icon=gravecord|"));
+        assert!(INSTALL_SCRIPT.contains("s|^Exec=ddrt|"));
+        assert!(INSTALL_SCRIPT.contains("s|^Icon=ddrt|"));
     }
 
     #[test]
@@ -494,7 +494,7 @@ mod tests {
         let split = args.iter().position(|arg| *arg == "--").unwrap();
         // `cargo rustc` hands what follows `--` to the named target alone, so no dependency is built again.
         assert_eq!(args[0], "rustc");
-        assert!(args[..split].ends_with(&["-p", "gravecord", "--bin", "gravecord"]));
+        assert!(args[..split].ends_with(&["-p", "ddrt", "--bin", "ddrt"]));
         assert_eq!(
             args[split + 1..],
             ["-C", "link-arg=-Wl,-z,pack-relative-relocs"]
@@ -504,7 +504,7 @@ mod tests {
     #[test]
     fn the_staged_folder_has_the_binary_its_assets_and_the_menu_files() {
         let root =
-            std::env::temp_dir().join(format!("gravecord-stage-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("ddrt-stage-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let input = root.join("in");
         std::fs::create_dir_all(input.join("assets/icons")).unwrap();
@@ -521,10 +521,10 @@ mod tests {
             &input.join("LICENSE"),
         )
         .unwrap();
-        assert!(out.join("gravecord").is_file());
+        assert!(out.join("ddrt").is_file());
         assert!(out.join("app/assets/icons/a.svg").is_file());
-        assert!(out.join("gravecord.png").is_file());
-        assert!(out.join("gravecord.desktop").is_file());
+        assert!(out.join("ddrt.png").is_file());
+        assert!(out.join("ddrt.desktop").is_file());
         assert!(out.join("install.sh").is_file());
         assert!(out.join("LICENSE").is_file());
         let _ = std::fs::remove_dir_all(&root);
@@ -537,7 +537,7 @@ mod tests {
         let signed = signed_manifest(
             "0.3.3",
             "stable",
-            "gravecord-0.3.3-x86_64.AppImage",
+            "ddrt-0.3.3-x86_64.AppImage",
             b"elf",
             &key,
         );
@@ -560,7 +560,7 @@ mod tests {
         assert_eq!(manifest["version"], "0.3.3");
         assert_eq!(
             manifest["package"]["name"],
-            "gravecord-0.3.3-x86_64.AppImage"
+            "ddrt-0.3.3-x86_64.AppImage"
         );
         assert_eq!(manifest["package"]["size"], 3);
         assert_eq!(
@@ -571,7 +571,7 @@ mod tests {
 
     #[test]
     fn the_checksums_file_is_read_by_sha256sum() {
-        let root = std::env::temp_dir().join(format!("gravecord-sums-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("ddrt-sums-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("a.bin"), b"abc").unwrap();
@@ -588,8 +588,8 @@ mod tests {
     #[test]
     fn the_appimage_updates_from_the_updater_s_release_and_pacman_takes_the_version() {
         assert_eq!(
-            update_information("https://github.com/LoreanXavier/gravecord", false).unwrap(),
-            "gh-releases-zsync|LoreanXavier|gravecord|latest|gravecord-*-x86_64.AppImage.zsync"
+            update_information("https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust", false).unwrap(),
+            "gh-releases-zsync|BlowMyKindAway|DDRT-Custom-Client-Rust|latest|ddrt-*-x86_64.AppImage.zsync"
         );
         assert!(
             update_information("https://github.com/a/b/", true)

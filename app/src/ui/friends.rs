@@ -218,7 +218,7 @@ impl Root {
     ) -> String {
         if self.guild.is_some()
             || self.channel.is_some()
-            || std::env::var("GRAVECORD_NO_SETTINGS_WRITE").as_deref() != Ok("1")
+            || std::env::var("DDRT_NO_SETTINGS_WRITE").as_deref() != Ok("1")
         {
             return "friends tab requires Home and settings-write guard".into();
         }

@@ -1421,7 +1421,7 @@ impl Root {
             sound.to_owned(),
         );
         let spawned = std::thread::Builder::new()
-            .name("gravecord-soundboard".into())
+            .name("ddrt-soundboard".into())
             .spawn(move || {
                 let cached = cache.lock().ok().and_then(|known| known.get(&id).cloned());
                 let decoded = match cached {
@@ -3268,7 +3268,7 @@ impl Root {
         let id = sound.id.clone();
         let (sender, fetched) = tokio::sync::oneshot::channel();
         let spawned = std::thread::Builder::new()
-            .name("gravecord-sound-download".into())
+            .name("ddrt-sound-download".into())
             .spawn(move || {
                 let result = crate::sounds::fetch_url_typed(&url, DOWNLOAD_MAX_BYTES)
                     .ok()

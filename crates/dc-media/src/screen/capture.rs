@@ -99,15 +99,15 @@ const CLOSE_FLUSH_TIMEOUT: Duration = Duration::from_millis(50);
 /// Discard an unconsumed VPE preview slot if it sat idle longer than this (e.g. across the 5-minute upload interval).
 const PREVIEW_STALE_AGE: Duration = Duration::from_secs(2);
 
-/// Whether zero-copy GPU WGC -> NV12 -> Media Foundation H.264 encoding is enabled (`GRAVECORD_GPU_ENCODE=0` forces
+/// Whether zero-copy GPU WGC -> NV12 -> Media Foundation H.264 encoding is enabled (`DDRT_GPU_ENCODE=0` forces
 /// the CPU readback path for debugging or fallback).
 pub(crate) fn gpu_encode_enabled() -> bool {
-    std::env::var("GRAVECORD_GPU_ENCODE")
+    std::env::var("DDRT_GPU_ENCODE")
         .map(|value| value.trim() != "0")
         .unwrap_or(true)
 }
 
-/// Test and QA seam controlling forced capture fallback conditions (`GRAVECORD_FORCE_CAPTURE_FALLBACK`).
+/// Test and QA seam controlling forced capture fallback conditions (`DDRT_FORCE_CAPTURE_FALLBACK`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct CapturePolicy {
     pub deny_wgc: bool,
@@ -147,7 +147,7 @@ impl CapturePolicy {
     }
 
     pub(crate) fn from_env() -> Self {
-        std::env::var("GRAVECORD_FORCE_CAPTURE_FALLBACK")
+        std::env::var("DDRT_FORCE_CAPTURE_FALLBACK")
             .map(|value| Self::parse(&value))
             .unwrap_or_default()
     }
@@ -9216,7 +9216,7 @@ mod tests {
                 CreateWindowExW(
                     WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
                     windows::core::w!("STATIC"),
-                    windows::core::w!("Gravecord capture test"),
+                    windows::core::w!("DDRT capture test"),
                     WS_POPUP | WS_VISIBLE,
                     right + 128,
                     16,

@@ -46,7 +46,7 @@ fn owned_hidden_window(window: &gpui::Window) -> Result<windows::Win32::Foundati
         .position(|unit| *unit == 0)
         .unwrap_or(name.len());
     // The desktop created by xtask::headless; refuse a manually launched capture on the user's desktop.
-    if String::from_utf16_lossy(&name[..end]) != "gravecord-headless" {
+    if String::from_utf16_lossy(&name[..end]) != "ddrt-headless" {
         return Err("window is not on the hidden test desktop".into());
     }
     Ok(hwnd)
@@ -126,9 +126,9 @@ pub(crate) fn close(window: &mut gpui::Window, cx: &mut gpui::App) -> Result<(),
 #[cfg(windows)]
 fn replay_window(window: &gpui::Window) -> Result<windows::Win32::Foundation::HWND, String> {
     let hwnd = owned_hidden_window(window)?;
-    if !std::env::var("GRAVECORD_REPLAY").is_ok_and(|url| url.starts_with("http://127.0.0.1:"))
-        || std::env::var("GRAVECORD_INERT").as_deref() != Ok("1")
-        || std::env::var("GRAVECORD_NO_SETTINGS_WRITE").as_deref() != Ok("1")
+    if !std::env::var("DDRT_REPLAY").is_ok_and(|url| url.starts_with("http://127.0.0.1:"))
+        || std::env::var("DDRT_INERT").as_deref() != Ok("1")
+        || std::env::var("DDRT_NO_SETTINGS_WRITE").as_deref() != Ok("1")
     {
         return Err("requires an inert local replay".into());
     }

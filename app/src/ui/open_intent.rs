@@ -20,11 +20,11 @@ pub(super) struct OpenIntent {
     resting: Option<Id>,
 }
 
-/// Whether this run asks ahead: on unless `GRAVECORD_PREFETCH=0`; off in tests, capture and inert runs unless
-/// `GRAVECORD_PREFETCH=1`, so captures and other scenarios send nothing new.
+/// Whether this run asks ahead: on unless `DDRT_PREFETCH=0`; off in tests, capture and inert runs unless
+/// `DDRT_PREFETCH=1`, so captures and other scenarios send nothing new.
 fn enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED.get_or_init(|| match std::env::var("GRAVECORD_PREFETCH").as_deref() {
+    *ENABLED.get_or_init(|| match std::env::var("DDRT_PREFETCH").as_deref() {
         Ok("1") => true,
         Ok("0") => false,
         _ => !(cfg!(test) || crate::storage::is_capture_run() || crate::inert::on()),

@@ -34,7 +34,7 @@ pub fn run() -> i32 {
     let options = match paths::parse_args(std::env::args().skip(1)) {
         Ok(options) => options,
         Err(message) => {
-            dialog::error(None, "gravecord setup", &message);
+            dialog::error(None, "DDRT setup", &message);
             return 2;
         }
     };
@@ -68,7 +68,7 @@ pub fn run() -> i32 {
             if silent {
                 eprintln!("{message}");
             } else {
-                dialog::error(None, "gravecord setup", &message);
+                dialog::error(None, "DDRT setup", &message);
             }
             1
         }
@@ -77,7 +77,7 @@ pub fn run() -> i32 {
 
 #[cfg(windows)]
 pub(crate) fn log_failure(message: &str) {
-    let path = std::env::temp_dir().join("gravecord-setup.log");
+    let path = std::env::temp_dir().join("ddrt-setup.log");
     let _ = std::fs::write(path, message);
 }
 
@@ -93,8 +93,7 @@ fn setup(options: Options, exe: &Path) -> anyhow::Result<i32> {
         )
     {
         let err = (page == paths::ShotPage::UpdateSplashError).then(|| {
-            "Could not replace gravecord.exe: Access is denied. Close gravecord and retry."
-                .to_owned()
+            "Could not replace ddrt.exe: Access is denied. Close DDRT and retry.".to_owned()
         });
         let ok = update_ui::screenshot(
             path,
@@ -131,7 +130,7 @@ fn setup(options: Options, exe: &Path) -> anyhow::Result<i32> {
         let old = install::read_manifest(&dir);
         let desktop = winsys::desktop_dir().ok();
         let plan = install::Plan::silent(dir, old.as_ref(), desktop.as_deref(), &options);
-        close_running(&plan.dir.join("gravecord.exe"), true)?;
+        close_running(&plan.dir.join("ddrt.exe"), true)?;
         let archive = archive.resolve(&plan.dir)?;
         install::install(&archive, &stub, &plan, &mut |_, _| {})?;
         return Ok(0);
@@ -142,7 +141,7 @@ fn setup(options: Options, exe: &Path) -> anyhow::Result<i32> {
         archive
             .as_ref()
             .is_none_or(|archive| archive.patch.is_none()),
-        "This file only updates gravecord from inside the app. Download gravecord-setup.exe instead."
+        "This file only updates DDRT from inside the app. Download ddrt-win-x64-setup.exe instead."
     );
     let shot = options.screenshot.map(|path| ui::Shot {
         path,
@@ -154,7 +153,7 @@ fn setup(options: Options, exe: &Path) -> anyhow::Result<i32> {
     });
     let data_dir = match &options.data_dir {
         Some(dir) => dir.clone(),
-        None => winsys::local_app_data()?.join("gravecord"),
+        None => winsys::local_app_data()?.join("ddrt"),
     };
     Ok(ui::run(ui::Start {
         dir: options.dir.unwrap_or(default_dir),
@@ -176,7 +175,7 @@ fn uninstall(options: &Options, exe: &Path) -> anyhow::Result<i32> {
     };
     let data_dir = match &options.data_dir {
         Some(dir) => dir.clone(),
-        None => winsys::local_app_data()?.join("gravecord"),
+        None => winsys::local_app_data()?.join("ddrt"),
     };
     let mut purge = options.purge_data;
     if !options.silent {
@@ -185,7 +184,7 @@ fn uninstall(options: &Options, exe: &Path) -> anyhow::Result<i32> {
         }
         purge = !dialog::ask_keep_data(None, &data_dir);
     }
-    close_running(&dir.join("gravecord.exe"), options.silent)?;
+    close_running(&dir.join("ddrt.exe"), options.silent)?;
     install::uninstall(
         &dir,
         &install::Removal {
@@ -194,7 +193,7 @@ fn uninstall(options: &Options, exe: &Path) -> anyhow::Result<i32> {
         },
     )?;
     if !options.silent {
-        dialog::info(None, "Uninstall gravecord", "gravecord was removed.");
+        dialog::info(None, "Uninstall DDRT", "DDRT was removed.");
     }
     // This exe is the last file in the folder; it can only be deleted once it has exited. The helper is started
     // only now, after the dialog is gone, and waits for this process by id.
@@ -212,7 +211,7 @@ fn close_running(exe: &Path, silent: bool) -> anyhow::Result<()> {
     if silent {
         anyhow::ensure!(
             winsys::ask_to_close(exe, std::time::Duration::from_secs(8)),
-            "gravecord is still running; close it and run setup again."
+            "DDRT is still running; close it and run setup again."
         );
         Ok(())
     } else {
@@ -224,7 +223,7 @@ fn close_running(exe: &Path, silent: bool) -> anyhow::Result<()> {
 #[cfg(not(windows))]
 pub fn run() -> i32 {
     eprintln!(
-        "gravecord-setup installs gravecord on Windows; on this platform use the release archive."
+        "ddrt-setup installs DDRT on Windows; on this platform use the release archive."
     );
     1
 }

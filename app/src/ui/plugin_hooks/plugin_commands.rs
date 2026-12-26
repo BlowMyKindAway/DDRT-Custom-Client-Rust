@@ -117,7 +117,7 @@ const COMMANDS: &[Command] = &[
     Command {
         plugin: "PasscodeLock",
         name: "lock",
-        description: "Lock gravecord until the PIN is typed",
+        description: "Lock DDRT until the PIN is typed",
         does: Does::Lock,
     },
     Command {

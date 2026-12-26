@@ -546,7 +546,7 @@ mod tests {
             }],
         };
         let path = std::env::temp_dir().join(format!(
-            "gravecord-clip-thumb-fallback-{}.mp4",
+            "ddrt-clip-thumb-fallback-{}.mp4",
             uuid::Uuid::new_v4()
         ));
         let mut file = std::fs::File::create(&path).unwrap();

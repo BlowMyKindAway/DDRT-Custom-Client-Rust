@@ -2,7 +2,7 @@
 # `shot @<screen>/<variant>` writes a frame named like its golden (`design/golden/windows/<screen>/<variant>@1.png`)
 # and DOM dump (`design/dom/<screen>/<variant>.json`), so the analysis finds both. A variant with no golden is checked
 # structurally only. A line without a shot keeps its final frame as `<name>` (write it `<screen>/<variant>`).
-# Runs are headless, inert (GRAVECORD_INERT=1) and answered by a local replay: nothing here reaches Discord.
+# Runs are headless, inert (DDRT_INERT=1) and answered by a local replay: nothing here reaches Discord.
 # The scenarios of tests/plugins-off/scenarios.txt are captured too, as `plugins-off/<name>` (structural checks only).
 
 # The profile editor, main and per-server. These catch the server profile's left column squeezed with its text cut

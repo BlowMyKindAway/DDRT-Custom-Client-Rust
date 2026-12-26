@@ -397,12 +397,12 @@ mod tests {
         assert!(middle[0] > 240 && middle[1] < 15 && middle[3] == 255);
     }
 
-    /// `GRAVECORD_LOTTIE_FILE=<json> cargo test -p gravecord lottie::tests::frame_cost -- --ignored --nocapture`
+    /// `DDRT_LOTTIE_FILE=<json> cargo test -p ddrt lottie::tests::frame_cost -- --ignored --nocapture`
     /// prints what one frame of a real sticker costs at the picker's and the message list's device sizes.
     #[test]
     #[ignore]
     fn frame_cost() {
-        let path = std::env::var("GRAVECORD_LOTTIE_FILE").expect("GRAVECORD_LOTTIE_FILE");
+        let path = std::env::var("DDRT_LOTTIE_FILE").expect("DDRT_LOTTIE_FILE");
         let json = std::fs::read(path).expect("read");
         let source = Source::parse(&json).expect("parses");
         println!(

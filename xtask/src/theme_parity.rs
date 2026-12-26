@@ -56,7 +56,7 @@ pub fn capture_theme(
     let route = Route::Replay(
         replay
             .or_else(parity::default_replay)
-            .context("no recording to replay: pass --replay <folder> or set GRAVECORD_PARITY_REPLAY")?,
+            .context("no recording to replay: pass --replay <folder> or set DDRT_PARITY_REPLAY")?,
     );
     let theme_step = if matches!(theme_arg.to_ascii_lowercase().as_str(), "none" | "off") {
         "custom-theme off".to_owned()
@@ -789,7 +789,7 @@ mod tests {
 
     #[test]
     fn compare_judges_by_change_where_the_clients_differ_without_a_theme() {
-        let dir = std::env::temp_dir().join(format!("gravecord-theme-parity-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ddrt-theme-parity-{}", std::process::id()));
         let write = |name: &str, value: Value| {
             let path = dir.join(name);
             fs::create_dir_all(&path).unwrap();

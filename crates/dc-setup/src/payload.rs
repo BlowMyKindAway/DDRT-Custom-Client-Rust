@@ -4,7 +4,7 @@
 //! The archive (before compression) is `ARCHIVE_MAGIC`, the version (u16 length, utf-8), the file count (u32), then per
 //! file the relative path (u16 length, utf-8, `/` separators), the size (u64) and the bytes.
 //!
-//! An update setup (`PATCH_MAGIC`) is much smaller: it carries `gravecord.exe` as a bsdiff patch against the exe of one
+//! An update setup (`PATCH_MAGIC`) is much smaller: it carries `ddrt.exe` as a bsdiff patch against the exe of one
 //! earlier version, which must be the installed one ([`Archive::resolve`]). After the version come the SHA-256 of that
 //! exe and of the patched one.
 //!
@@ -22,15 +22,15 @@ const LEGACY_MAGIC: &[u8; 8] = b"GRVCDSET";
 const ARCHIVE_MAGIC: &[u8; 4] = b"GCA1";
 const PATCH_MAGIC: &[u8; 4] = b"GCA2";
 /// The file an update setup patches.
-const APP: &str = "gravecord.exe";
+const APP: &str = "ddrt.exe";
 const LEVEL: i32 = 19;
 const HASH_LEN: usize = 32;
 /// Hash, length and magic.
 const TAIL_LEN: usize = HASH_LEN + 8 + 8;
 
-pub const DAMAGED: &str = "The setup file is damaged: its contents do not match the checksum stored in it. Download gravecord-setup.exe again.";
-pub const OTHER_VERSION: &str = "This update is for another version of gravecord than the one installed here. Download gravecord-setup.exe instead.";
-pub const OLD_FORMAT: &str = "This setup file was packaged by an older version and cannot be verified. Download gravecord-setup.exe again.";
+pub const DAMAGED: &str = "The setup file is damaged: its contents do not match the checksum stored in it. Download ddrt-win-x64-setup.exe again.";
+pub const OTHER_VERSION: &str = "This update is for another version of DDRT than the one installed here. Download ddrt-win-x64-setup.exe instead.";
+pub const OLD_FORMAT: &str = "This setup file was packaged by an older version and cannot be verified. Download ddrt-win-x64-setup.exe again.";
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Entry {
@@ -334,10 +334,10 @@ pub fn load(path: &Path) -> Result<Loaded> {
     }
 }
 
-/// Collects `gravecord.exe` and every file under `app/assets` for the payload.
+/// Collects `ddrt.exe` and every file under `app/assets` for the payload.
 pub fn collect(exe: &Path, assets: &Path) -> Result<Vec<Entry>> {
     let mut entries = vec![Entry {
-        path: "gravecord.exe".into(),
+        path: "ddrt.exe".into(),
         data: std::fs::read(exe)?,
     }];
     let mut files = Vec::new();
@@ -377,7 +377,7 @@ mod tests {
             version: "1.2.3".into(),
             entries: vec![
                 Entry {
-                    path: "gravecord.exe".into(),
+                    path: "ddrt.exe".into(),
                     data: vec![7; 5000],
                 },
                 Entry {
@@ -545,7 +545,7 @@ mod tests {
         let archive = Archive {
             version: "0.0.0-nightly.202611171830".into(),
             entries: vec![Entry {
-                path: "gravecord.exe".into(),
+                path: "ddrt.exe".into(),
                 data: b"app".to_vec(),
             }],
             patch: None,
@@ -556,7 +556,7 @@ mod tests {
         assert_eq!(stub_len(&signed), 7);
         let dir = std::env::temp_dir().join(format!("gc-signed-setup-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("gravecord-setup.exe");
+        let path = dir.join("ddrt-win-x64-setup.exe");
         std::fs::write(&path, &signed).unwrap();
         let loaded = load(&path).unwrap();
         assert_eq!(loaded.archive, Some(archive));
@@ -572,7 +572,7 @@ mod tests {
         let archive = Archive {
             version: "0.3.1".into(),
             entries: vec![Entry {
-                path: "gravecord.exe".into(),
+                path: "ddrt.exe".into(),
                 data: b"app".to_vec(),
             }],
             patch: None,
@@ -585,7 +585,7 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("gc-authenticode-setup-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("gravecord-setup.exe");
+        let path = dir.join("ddrt-win-x64-setup.exe");
         std::fs::write(&path, &signed).unwrap();
         let loaded = load(&path).unwrap();
         assert_eq!(loaded.archive, Some(archive));

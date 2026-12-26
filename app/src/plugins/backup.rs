@@ -10,7 +10,7 @@ use super::state::{Entry, State};
 use serde_json::{Map, Value, json};
 
 /// The `format` field of our own export.
-const FORMAT: &str = "gravecord-plugins";
+const FORMAT: &str = "ddrt-plugins";
 const VERSION: u64 = 1;
 
 /// The one data store key an import reads (VoiceStats' `storageKey`).
@@ -67,7 +67,10 @@ pub(crate) fn export(state: &State) -> Value {
 /// Applies a backup to `state`. Plugins the file names replace their entries; plugins it does not name are left as
 /// they are.
 pub(crate) fn import(state: &mut State, file: &Value) -> Result<Report, ImportError> {
-    if file.get("format").and_then(Value::as_str) == Some(FORMAT) {
+    if matches!(
+        file.get("format").and_then(Value::as_str),
+        Some(FORMAT) | Some("gravecord-plugins")
+    ) {
         let version = file.get("version").and_then(Value::as_u64).unwrap_or(0);
         if version > VERSION {
             return Err(ImportError::NewerVersion(version));

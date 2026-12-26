@@ -3397,10 +3397,10 @@ impl Root {
             last_menu: None,
             confirm_delete: None,
             // Open or closed as the last run left it (`channel_sections.rs`). Capture builds:
-            // `GRAVECORD_SHOW_MEMBERS=1` starts with the member list open, so a start's first frames show it.
+            // `DDRT_SHOW_MEMBERS=1` starts with the member list open, so a start's first frames show it.
             show_members: channel_sections::restored().0
                 || (cfg!(feature = "capture")
-                    && std::env::var("GRAVECORD_SHOW_MEMBERS").as_deref() == Ok("1")),
+                    && std::env::var("DDRT_SHOW_MEMBERS").as_deref() == Ok("1")),
             member_view: None,
             show_dm_profile: channel_sections::restored().1,
             dm_mutual_servers_open: false,
@@ -22027,7 +22027,7 @@ impl Render for Root {
         let window_visible = memory_release::window_effectively_visible(window);
         motion::set_window_active(window.is_window_active());
         motion::set_window_visible(window_visible);
-        self.sync_gravecord_memory_timer(window_visible, cx);
+        self.sync_ddrt_memory_timer(window_visible, cx);
         dc_http::set_focused(window.is_window_active());
         self.video_note_window(window, cx);
         // Not in the pinned client: VoiceStats follows its own switch (`plugin_hooks/voice_stats.rs`).

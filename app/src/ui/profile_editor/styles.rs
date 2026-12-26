@@ -213,9 +213,9 @@ fn pseudo_random(bound: usize) -> usize {
     nanos % bound
 }
 
-/// A harness run starts the Nitro preview on the preset named in `GRAVECORD_PROFILE_PRESET`.
+/// A harness run starts the Nitro preview on the preset named in `DDRT_PROFILE_PRESET`.
 fn harness_preset() -> Option<usize> {
-    let name = std::env::var("GRAVECORD_PROFILE_PRESET").ok()?;
+    let name = std::env::var("DDRT_PROFILE_PRESET").ok()?;
     PRESETS.iter().position(|preset| preset.name == name)
 }
 

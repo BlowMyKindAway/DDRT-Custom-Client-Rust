@@ -546,7 +546,7 @@ fn apply_occlusion_transition(root: &Entity<Root>, occluded: bool, cx: &mut App)
     sync_main_window_occluded(occluded, cx);
     root.update(cx, |root, cx| {
         root.update_power_mode(cx);
-        root.sync_gravecord_memory_timer(super::motion::window_visible(), cx);
+        root.sync_ddrt_memory_timer(super::motion::window_visible(), cx);
         if !occluded && SHOWN.get() {
             cx.notify();
         }
@@ -631,7 +631,7 @@ pub(crate) fn on_window_unfocused(weak: WeakEntity<Root>, window: &Window, cx: &
                             if let Some(root) = weak.upgrade() {
                                 root.update(cx, |root, cx| {
                                     root.update_power_mode(cx);
-                                    root.sync_gravecord_memory_timer(
+                                    root.sync_ddrt_memory_timer(
                                         super::motion::window_visible(),
                                         cx,
                                     );
@@ -766,7 +766,7 @@ fn main_in_background_for(client_unfocused: bool, active: Option<u64>, overlay: 
     client_unfocused || (overlay != 0 && active == Some(overlay))
 }
 
-/// Whether the releases run (a perf run can measure without them: `GRAVECORD_PERF_LEGACY=release`).
+/// Whether the releases run (a perf run can measure without them: `DDRT_PERF_LEGACY=release`).
 fn enabled() -> bool {
     #[cfg(feature = "capture")]
     if crate::perf::legacy("release") {
@@ -813,7 +813,7 @@ pub(crate) fn watch_window(root: &Entity<Root>, window: &mut Window) {
             };
             root.update(cx, |root, cx| {
                 root.update_power_mode(cx);
-                root.sync_gravecord_memory_timer(super::motion::window_visible(), cx);
+                root.sync_ddrt_memory_timer(super::motion::window_visible(), cx);
                 root.checkpoint_window_shown(visible);
                 if should_notify_on_visibility(was_shown, visibility) || became_unoccluded {
                     cx.notify();
@@ -847,7 +847,7 @@ pub(crate) fn watch_pressure(
     if !enabled() {
         return;
     }
-    // A perf run on a busy machine can measure without the system's pressure: `GRAVECORD_PERF_LEGACY=pressure`.
+    // A perf run on a busy machine can measure without the system's pressure: `DDRT_PERF_LEGACY=pressure`.
     #[cfg(feature = "capture")]
     if crate::perf::legacy("pressure") {
         return;
@@ -1090,7 +1090,7 @@ impl Root {
     pub(crate) fn client_in_use(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
         let was_occluded = on_window_focused(window);
         self.update_power_mode(cx);
-        self.sync_gravecord_memory_timer(super::motion::window_visible(), cx);
+        self.sync_ddrt_memory_timer(super::motion::window_visible(), cx);
         self.flush_held_updates(cx);
         was_occluded
     }
@@ -1109,7 +1109,7 @@ impl Root {
     fn client_left(&mut self, window: &Window, cx: &mut Context<Self>) {
         let became_unoccluded = on_window_unfocused(self.weak.clone(), window, cx);
         self.update_power_mode(cx);
-        self.sync_gravecord_memory_timer(super::motion::window_visible(), cx);
+        self.sync_ddrt_memory_timer(super::motion::window_visible(), cx);
         if became_unoccluded {
             cx.notify();
         }

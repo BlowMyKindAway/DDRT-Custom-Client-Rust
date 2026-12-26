@@ -39,7 +39,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PCWSTR, PWSTR, w};
 
 pub const WEBVIEW2_URL: &str = "https://developer.microsoft.com/microsoft-edge/webview2/";
-const PUBLISHER: &str = "LoreanXavier";
+const PUBLISHER: &str = "DDRT";
 const UNINSTALL_ROOT: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -82,7 +82,7 @@ pub fn create_shortcut(link: &Path, target: &Path, work_dir: &Path) -> Result<()
         let shell: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
         shell.SetPath(PCWSTR(wide(target).as_ptr()))?;
         shell.SetWorkingDirectory(PCWSTR(wide(work_dir).as_ptr()))?;
-        shell.SetDescription(PCWSTR(wide("gravecord").as_ptr()))?;
+        shell.SetDescription(PCWSTR(wide("DDRT").as_ptr()))?;
         shell.SetIconLocation(PCWSTR(wide(target).as_ptr()), 0)?;
         // The toast notifier and the installed shortcut share this application identity.
         let properties: windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore =
@@ -159,7 +159,7 @@ fn set_dword(key: &Key, name: &str, value: u32) -> Result<()> {
 
 /// The Apps & features entry (per user, no administrator rights).
 pub fn register_uninstall(key_name: &str, entry: &UninstallEntry) -> Result<()> {
-    let exe = entry.dir.join("gravecord.exe");
+    let exe = entry.dir.join("ddrt.exe");
     let uninstaller = entry.dir.join(crate::paths::UNINSTALLER);
     let mut key = HKEY::default();
     unsafe {
@@ -459,7 +459,7 @@ pub struct Running {
 enum Match {
     Yes,
     No,
-    /// The image path could not be read. Only a process named `gravecord.exe` counts as possibly ours.
+    /// The image path could not be read. Only a process named `ddrt.exe` counts as possibly ours.
     Unknown,
 }
 
@@ -468,7 +468,7 @@ fn classify(image: Option<&Path>, name: &str, wanted: &Path) -> Match {
     match image {
         Some(image) if crate::paths::same_path(image, wanted) => Match::Yes,
         Some(_) => Match::No,
-        None if name.eq_ignore_ascii_case("gravecord.exe") => Match::Unknown,
+        None if name.eq_ignore_ascii_case("ddrt.exe") || name.eq_ignore_ascii_case("gravecord.exe") => Match::Unknown,
         None => Match::No,
     }
 }
@@ -490,7 +490,9 @@ pub fn running(exe: &Path) -> Vec<Running> {
             let name = String::from_utf16_lossy(
                 &entry.szExeFile[..entry.szExeFile.iter().position(|c| *c == 0).unwrap_or(0)],
             );
-            if name.eq_ignore_ascii_case(&wanted_name) || name.eq_ignore_ascii_case("gravecord.exe")
+            if name.eq_ignore_ascii_case(&wanted_name)
+                || name.eq_ignore_ascii_case("ddrt.exe")
+                || name.eq_ignore_ascii_case("ddrt.exe")
             {
                 let image = image_path(entry.th32ProcessID);
                 match classify(image.as_deref(), &name, exe) {
@@ -549,12 +551,12 @@ fn is_app_window(class_name: &str) -> bool {
     GPUI_APP_WINDOW_CLASSES.iter().any(|class| class_name.eq_ignore_ascii_case(class))
 }
 
-/// Whether setup should post `WM_CLOSE` to a top-level window belonging to `gravecord.exe`.
+/// Whether setup should post `WM_CLOSE` to a top-level window belonging to `ddrt.exe`.
 ///
 /// Hidden helper/dispatcher windows (`Zed::PlatformWindow`, COM/IME helpers) must be skipped: sending `WM_CLOSE` to
 /// `Zed::PlatformWindow` on older builds lets `DefWindowProcW` destroy GPUI's foreground task dispatcher, preventing
 /// `cx.quit()` and single-instance acks from ever running. The app's own windows are always included so a main
-/// window hidden to the system tray still receives `gravecord.QuitForSetup` + `WM_CLOSE`.
+/// window hidden to the system tray still receives `ddrt.QuitForSetup` + `WM_CLOSE`.
 fn should_close_window(class_name: &str, visible: bool) -> bool {
     if class_name.eq_ignore_ascii_case(GPUI_PLATFORM_WINDOW_CLASS) {
         return false;
@@ -585,7 +587,7 @@ unsafe extern "system" fn close_window(window: HWND, param: LPARAM) -> windows::
         unsafe {
             // Newer clients distinguish setup shutdown from the caption's close-to-tray action.
             // WM_CLOSE remains for older clients and for windows without the tray hook.
-            let quit = RegisterWindowMessageW(w!("gravecord.QuitForSetup"));
+            let quit = RegisterWindowMessageW(w!("ddrt.QuitForSetup"));
             if quit != 0 {
                 let _ = PostMessageW(Some(window), quit, Default::default(), Default::default());
             }
@@ -672,15 +674,15 @@ fn wait_for_exit(processes: &[Running], most: Duration) {
 /// The helper that deletes the uninstaller after the process that started it has exited. Paths and the pid come
 /// through environment variables, never through the script text, so no character of a folder name is interpreted.
 const SELF_DELETE_SCRIPT: &str = "$ErrorActionPreference = 'SilentlyContinue'; \
-    try { Wait-Process -Id ([int]$env:GRAVECORD_WAIT_PID) -Timeout 300 } catch {}; \
+    try { Wait-Process -Id ([int]$env:DDRT_WAIT_PID) -Timeout 300 } catch {}; \
     for ($i = 0; $i -lt 40; $i++) { \
-        if (-not (Test-Path -LiteralPath $env:GRAVECORD_REMOVE_EXE)) { break }; \
-        Remove-Item -LiteralPath $env:GRAVECORD_REMOVE_EXE -Force -ErrorAction SilentlyContinue; \
-        if (Test-Path -LiteralPath $env:GRAVECORD_REMOVE_EXE) { Start-Sleep -Milliseconds 500 } }; \
+        if (-not (Test-Path -LiteralPath $env:DDRT_REMOVE_EXE)) { break }; \
+        Remove-Item -LiteralPath $env:DDRT_REMOVE_EXE -Force -ErrorAction SilentlyContinue; \
+        if (Test-Path -LiteralPath $env:DDRT_REMOVE_EXE) { Start-Sleep -Milliseconds 500 } }; \
     for ($i = 0; $i -lt 10; $i++) { \
-        if (-not (Test-Path -LiteralPath $env:GRAVECORD_REMOVE_DIR)) { break }; \
-        if ([System.IO.Directory]::GetFileSystemEntries($env:GRAVECORD_REMOVE_DIR).Length -gt 0) { break }; \
-        try { [System.IO.Directory]::Delete($env:GRAVECORD_REMOVE_DIR, $false); break } catch { Start-Sleep -Milliseconds 500 } }";
+        if (-not (Test-Path -LiteralPath $env:DDRT_REMOVE_DIR)) { break }; \
+        if ([System.IO.Directory]::GetFileSystemEntries($env:DDRT_REMOVE_DIR).Length -gt 0) { break }; \
+        try { [System.IO.Directory]::Delete($env:DDRT_REMOVE_DIR, $false); break } catch { Start-Sleep -Milliseconds 500 } }";
 
 /// Starts the helper that deletes the running uninstaller and then its folder (when empty). Call it as the last act,
 /// after any dialog has been answered: the helper waits for this process to exit, so the order no longer races a
@@ -701,9 +703,9 @@ pub fn delete_self_later(exe: &Path, dir: &Path) {
             "-Command",
             SELF_DELETE_SCRIPT,
         ])
-        .env("GRAVECORD_WAIT_PID", std::process::id().to_string())
-        .env("GRAVECORD_REMOVE_EXE", exe)
-        .env("GRAVECORD_REMOVE_DIR", dir)
+        .env("DDRT_WAIT_PID", std::process::id().to_string())
+        .env("DDRT_REMOVE_EXE", exe)
+        .env("DDRT_REMOVE_DIR", dir)
         .creation_flags(CREATE_NO_WINDOW)
         .spawn();
 }
@@ -777,7 +779,7 @@ pub fn pick_folder(owner: HWND, start: &Path) -> Option<PathBuf> {
             .SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)
             .ok()?;
         dialog
-            .SetTitle(PCWSTR(wide("Choose where to install gravecord").as_ptr()))
+            .SetTitle(PCWSTR(wide("Choose where to install DDRT").as_ptr()))
             .ok()?;
         let existing = start.ancestors().find(|dir| dir.is_dir());
         if let Some(existing) = existing
@@ -1066,8 +1068,8 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos();
-        let active = format!("Local\\gravecord-test-setup-{}-{suffix}.active", std::process::id());
-        let show = format!("Local\\gravecord-test-setup-{}-{suffix}.show", std::process::id());
+        let active = format!("Local\\ddrt-test-setup-{}-{suffix}.active", std::process::id());
+        let show = format!("Local\\ddrt-test-setup-{}-{suffix}.show", std::process::id());
         let wakes = std::sync::Arc::new(AtomicUsize::new(0));
         let wakes_cb = wakes.clone();
         let first = SetupLock::try_claim_named(&active, &show, move || {
@@ -1087,7 +1089,7 @@ mod tests {
     #[test]
     fn the_wait_for_the_app_ends_when_it_has_drawn_or_quit() {
         use windows::Win32::System::Threading::SetEvent;
-        let name = |tag: &str| format!("Local\\gravecord-test-drawn-{}-{tag}", std::process::id());
+        let name = |tag: &str| format!("Local\\ddrt-test-drawn-{}-{tag}", std::process::id());
         let child = |seconds: u32| {
             std::process::Command::new("ping")
                 .args(["-n", &(seconds + 1).to_string(), "127.0.0.1"])
@@ -1117,32 +1119,32 @@ mod tests {
 
     #[test]
     fn a_startup_command_is_matched_to_its_install_folder() {
-        let dir = Path::new(r"C:\Users\x\AppData\Local\Programs\gravecord");
+        let dir = Path::new(r"C:\Users\x\AppData\Local\Programs\DDRT");
         assert!(startup_command_is_in(
-            r#""C:\Users\x\AppData\Local\Programs\gravecord\gravecord.exe" --start-inactive"#,
+            r#""C:\Users\x\AppData\Local\Programs\DDRT\ddrt.exe" --start-inactive"#,
             dir
         ));
         assert!(startup_command_is_in(
-            r#""c:\users\x\appdata\local\programs\GRAVECORD\gravecord.exe" --start-inactive --start-minimized"#,
+            r#""c:\users\x\appdata\local\programs\ddrt\ddrt.exe" --start-inactive --start-minimized"#,
             dir
         ));
         assert!(!startup_command_is_in(
-            r#""D:\other\gravecord.exe" --start-inactive"#,
+            r#""D:\other\ddrt.exe" --start-inactive"#,
             dir
         ));
         assert!(!startup_command_is_in("", dir));
 
-        let reg = discord_protocol_values(&dir.join("gravecord.exe"));
+        let reg = discord_protocol_values(&dir.join("ddrt.exe"));
         assert_eq!(reg.len(), 4);
         assert_eq!(reg[0].2, "URL:discord Protocol");
         assert_eq!(reg[1].1, Some("URL Protocol"));
         assert_eq!(
             reg[2].2,
-            r#""C:\Users\x\AppData\Local\Programs\gravecord\gravecord.exe",-1"#
+            r#""C:\Users\x\AppData\Local\Programs\DDRT\ddrt.exe",-1"#
         );
         assert_eq!(
             reg[3].2,
-            r#""C:\Users\x\AppData\Local\Programs\gravecord\gravecord.exe" --url -- "%1""#
+            r#""C:\Users\x\AppData\Local\Programs\DDRT\ddrt.exe" --url -- "%1""#
         );
         assert!(startup_command_is_in(&reg[3].2, dir));
     }
@@ -1153,7 +1155,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let scratch = std::env::temp_dir().join(format!(
-            "gravecord-shortcut-{}-{unique}",
+            "ddrt-shortcut-{}-{unique}",
             std::process::id()
         ));
         std::fs::create_dir(&scratch).unwrap();
@@ -1206,15 +1208,15 @@ mod tests {
 
     #[test]
     fn the_shortcut_and_the_app_share_one_identity_constant() {
-        assert_eq!(crate::app_id::APP_ID, "gravecord.desktop");
+        assert_eq!(crate::app_id::APP_ID, "ddrt.desktop");
     }
 
     #[test]
     fn the_self_delete_helper_never_interpolates_paths() {
         for name in [
-            "GRAVECORD_WAIT_PID",
-            "GRAVECORD_REMOVE_EXE",
-            "GRAVECORD_REMOVE_DIR",
+            "DDRT_WAIT_PID",
+            "DDRT_REMOVE_EXE",
+            "DDRT_REMOVE_DIR",
         ] {
             assert!(SELF_DELETE_SCRIPT.contains(&format!("$env:{name}")));
         }
@@ -1235,7 +1237,7 @@ mod tests {
             classify(Some(Path::new(r"C:\elsewhere\x.exe")), "x.exe", &me),
             Match::No
         );
-        assert_eq!(classify(None, "GraveCord.EXE", &me), Match::Unknown);
+        assert_eq!(classify(None, "DDRT.EXE", &me), Match::Unknown);
         assert_eq!(classify(None, "other.exe", &me), Match::No);
         // This very process is found through the real process list, whatever the spelling asked for.
         for spelling in [&me, &upper, &slashes] {

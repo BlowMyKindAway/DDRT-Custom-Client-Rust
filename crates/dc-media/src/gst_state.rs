@@ -23,7 +23,7 @@ mod tests {
         gst::init().unwrap();
         // Opening the missing file fails on the way from Ready to Paused, where pipewiresrc fails too.
         let source = gst::ElementFactory::make("filesrc")
-            .property("location", "/nonexistent/gravecord-capture")
+            .property("location", "/nonexistent/ddrt-capture")
             .build()
             .unwrap();
         let sink = gst::ElementFactory::make("fakesink").build().unwrap();

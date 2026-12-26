@@ -12,7 +12,7 @@ use std::io::Cursor;
 use std::sync::Arc;
 
 /// Embedded 200 x 200 @ 60 fps transparent animated WebP for the Gravecord splash spinner.
-const SPINNER_WEBP: &[u8] = include_bytes!("../assets/branding/gravecord/spinner.webp");
+const SPINNER_WEBP: &[u8] = include_bytes!("../assets/branding/ddrt/spinner.webp");
 #[cfg(test)]
 /// Canvas edge in pixels for the bundled loop (200 x 200).
 const SPINNER_SIZE: u32 = 200;
@@ -45,7 +45,7 @@ impl Clip {
     }
 }
 
-fn gravecord_clip() -> Option<Clip> {
+fn ddrt_clip() -> Option<Clip> {
     let decoder = WebPDecoder::new(Cursor::new(SPINNER_WEBP)).ok()?;
     let mut compressor = zstd::bulk::Compressor::new(1).ok();
     let mut frames = Vec::new();
@@ -119,7 +119,7 @@ fn settle_cache(path: &std::path::Path, decoded: bool, cached: bool, bytes: &[u8
 
 /// Synchronously decodes the bundled Gravecord splash spinner clip (no network or CDN cache required).
 pub fn load_cached() -> Option<Clip> {
-    gravecord_clip()
+    ddrt_clip()
 }
 
 // ---- MP4 ----
@@ -553,9 +553,9 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires the pinned clip path in GRAVECORD_SPINNER_TEST_FILE"]
+    #[ignore = "requires the pinned clip path in DDRT_SPINNER_TEST_FILE"]
     fn pinned_clip_has_visible_frames() {
-        let file = std::env::var("GRAVECORD_SPINNER_TEST_FILE").unwrap();
+        let file = std::env::var("DDRT_SPINNER_TEST_FILE").unwrap();
         let clip = decode(&std::fs::read(file).unwrap()).unwrap();
         assert_eq!((clip.width, clip.height), (400, 400));
         assert_eq!(clip.frames.len(), 64);
@@ -672,7 +672,7 @@ mod cache_tests {
 
     #[test]
     fn a_cache_write_replaces_the_file_whole_and_leaves_no_temporary() {
-        let dir = std::env::temp_dir().join(format!("gravecord-spinner-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ddrt-spinner-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("clip.mp4");
         write_atomic(&path, b"first").unwrap();
@@ -720,8 +720,8 @@ mod cache_tests {
     }
 
     #[test]
-    fn gravecord_soil_spinner_decodes_all_frames_without_edge_clipping() {
-        let clip = super::gravecord_clip().expect("gravecord spinner clip decodes");
+    fn ddrt_spinner_decodes_all_frames_without_edge_clipping() {
+        let clip = super::ddrt_clip().expect("ddrt spinner clip decodes");
         let w = SPINNER_SIZE as usize;
         let h = w;
         assert_eq!(clip.len(), SPINNER_FRAMES);
@@ -752,7 +752,7 @@ mod cache_tests {
     #[test]
     fn all_splash_frames_preserve_the_original_pixels_and_delay() {
         let start = std::time::Instant::now();
-        let clip = gravecord_clip().unwrap();
+        let clip = ddrt_clip().unwrap();
         let load = start.elapsed();
         let mut previous = None;
         let mut n = 0;

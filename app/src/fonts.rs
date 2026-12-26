@@ -54,7 +54,7 @@ pub fn ensure_munro_loaded(cx: &mut gpui::App) {
         cx.refresh_windows();
         return;
     }
-    if crate::storage::is_capture_run() || std::env::var_os("GRAVECORD_INERT").is_some() {
+    if crate::storage::is_capture_run() || std::env::var_os("DDRT_INERT").is_some() {
         return;
     }
     cx.spawn(async move |cx| {
@@ -310,7 +310,7 @@ mod tests {
 
     #[test]
     fn write_atomic_publishes_file_without_leaving_part_and_rejects_empty() {
-        let dir = std::env::temp_dir().join(format!("gravecord-fonts-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ddrt-fonts-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temp dir");
 
@@ -338,7 +338,7 @@ mod tests {
     #[test]
     fn cached_paths_in_dir_requires_all_non_empty_files() {
         let dir =
-            std::env::temp_dir().join(format!("gravecord-fonts-set-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("ddrt-fonts-set-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temp dir");
 

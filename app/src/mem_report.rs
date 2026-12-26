@@ -1,5 +1,5 @@
 //! A breakdown of the process's memory and threads, appended to a file when the app is started with `--mem-report`
-//! (or `GRAVECORD_MEM_REPORT=1`): before the window opens, when the main view is built, 5 and 20 seconds later, then
+//! (or `DDRT_MEM_REPORT=1`): before the window opens, when the main view is built, 5 and 20 seconds later, then
 //! every minute. It holds the process counters, the heaps, the address space by kind, the large private allocations
 //! outside the heaps and thread stacks, the threads with the processor time each used since the last report, the
 //! largest loaded modules, and what each cache and store holds (`ui::mem_report`). It names no account, person,
@@ -56,7 +56,7 @@ pub(crate) struct Row {
 
 fn requested() -> bool {
     std::env::args().any(|arg| arg == "--mem-report")
-        || std::env::var("GRAVECORD_MEM_REPORT").as_deref() == Ok("1")
+        || std::env::var("DDRT_MEM_REPORT").as_deref() == Ok("1")
 }
 
 /// Has the allocator count its blocks when the report was asked for, so it can tell them from the blocks the graphics

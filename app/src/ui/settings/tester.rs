@@ -1,24 +1,21 @@
-//! The Gravecord page and its nested Report a Bug page, in the Gravecord group of the settings sidebar.
+//! The DDRT overview page and its nested Report a Bug page, in the DDRT Settings group.
 //!
-//! Not part of the pinned client, so there is no capture to match: the pages are built from the settings layer's own
-//! pieces (headings, rows, dividers, buttons, tokens) so they read as part of it.
-//!
-//! Gravecord shows the app icon, version/channel/build date, a single updater action button covering every updater
-//! state, plain-text release notes from the updater's own feed answer, the Stable/Nightly channel segmented control,
-//! live private working set memory (refreshed only while this page is open and the window visible), a row that opens
-//! Report a Bug as a nested page, and the Gravecord server invite button.
+//! Built cleanly from settings primitives and surfaces (`headings`, `rows`, `buttons`, `color` tokens) so it reads
+//! natively inside the settings dialog while giving Vencord-style quick actions, runtime telemetry, release notes,
+//! update controls, bug reporting, and community access.
 
-use super::{ButtonKind, button, color, divider, mask_icon};
+use super::client_theme::solid;
+use super::{ButtonKind, button, color, mask_icon};
 use crate::ui::{Root, motion};
 use crate::updater::{self, Channel, State, Version};
-use gpui::{AnyElement, ClipboardItem, Context, FontWeight, SharedString, div, prelude::*, px, svg};
+use gpui::{AnyElement, ClipboardItem, Context, FontWeight, SharedString, div, img, prelude::*, px};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// Invite code for the Gravecord community server, opened inside gravecord through the existing invite modal.
+/// Invite code for the XploitHub community server, opened inside DDRT through the existing invite modal.
 pub(crate) const DDRT_INVITE_CODE: &str = "3fb9Q7ucSN";
 
-/// How often the Gravecord page refreshes the process's private working set while visible.
+/// How often the DDRT page refreshes the process's private working set while visible.
 const MEMORY_REFRESH_INTERVAL: Duration = Duration::from_secs(2);
 
 /// Where testers open an issue: the update repository's new-issue page (`updater::repository`).
@@ -31,8 +28,8 @@ pub(crate) fn releases_url() -> String {
     format!("{}/releases", updater::repository().trim_end_matches('/'))
 }
 
-/// Who testers send their logs to.
-pub(crate) const CONTACT: &str = "loreanxavier";
+/// Who testers can reach out to for support.
+pub(crate) const CONTACT: &str = "asrarkahnn";
 
 /// Live private working set sample and its cancellable 2-second refresh task.
 #[derive(Default)]
@@ -231,7 +228,7 @@ pub(crate) fn updater_view_for(
                     "Updates need the AppImage. This copy was not started from the AppImage, so it is updated by the package or archive it came from."
                 }
                 UpdatePlatform::Windows => {
-                    "Updates need the installed app. This copy was not started from an install (gravecord-setup.exe), so it cannot replace itself."
+                    "Updates require an installed copy (ddrt-win-x64-setup.exe); portable builds do not self-update."
                 }
                 UpdatePlatform::Unsupported => {
                     "This build does not update itself. Install updates from the package or archive it came from."
@@ -374,21 +371,21 @@ fn reveal(path: &Path, cx: &mut gpui::App) {
 
 impl Root {
     /// Whether the Gravecord overview page is open and visible so the memory readout should refresh.
-    pub(in crate::ui) fn gravecord_memory_active(&self, window_visible: bool) -> bool {
+    pub(in crate::ui) fn ddrt_memory_active(&self, window_visible: bool) -> bool {
         self.settings
             .as_ref()
-            .is_some_and(|open| open.page == super::Page::Gravecord)
+            .is_some_and(|open| open.page == super::Page::Ddrt)
             && self.settings_extra.subpage.is_none()
             && window_visible
     }
 
     /// Starts or cancels the 2-second private working set refresh task based on page and window visibility.
-    pub(in crate::ui) fn sync_gravecord_memory_timer(
+    pub(in crate::ui) fn sync_ddrt_memory_timer(
         &mut self,
         window_visible: bool,
         cx: &mut Context<Self>,
     ) {
-        if !self.gravecord_memory_active(window_visible) {
+        if !self.ddrt_memory_active(window_visible) {
             self.settings_extra.memory.stop();
             return;
         }
@@ -408,7 +405,7 @@ impl Root {
                 let next = crate::mem_report::private_working_set();
                 let keep = this
                     .update(cx, |this, cx| {
-                        if !this.gravecord_memory_active(motion::window_visible()) {
+                        if !this.ddrt_memory_active(motion::window_visible()) {
                             this.settings_extra.memory.stop();
                             return false;
                         }
@@ -429,9 +426,9 @@ impl Root {
         self.settings_extra.memory.task = Some(task);
     }
 
-    /// The Gravecord settings page: app identity + updater button, optional release notes, update channel segmented
-    /// control, live memory usage, nested Report a Bug row, and Gravecord server invite row.
-    pub(super) fn gravecord_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// The DDRT overview settings page: identity card + updater action, runtime stats, quick actions, optional
+    /// release notes, updates & diagnostics card, and community invite card.
+    pub(super) fn ddrt_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let state = updater::state();
         let status = updater::status();
         let current = updater::current_version();
@@ -441,18 +438,11 @@ impl Root {
         let app_icon = div()
             .flex_none()
             .size(px(52.))
-            .rounded(px(12.))
-            .bg(color("--background-brand"))
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                svg()
-                    .path("icons/sb_discord.svg")
-                    .size(px(34.))
-                    .flex_none()
-                    .text_color(gpui::white()),
-            );
+            .rounded_full()
+            .border_1()
+            .border_color(color("--border-subtle"))
+            .overflow_hidden()
+            .child(img(crate::branding::qr_logo()).size(px(52.)).rounded_full());
 
         let btn_kind = if view.primary {
             ButtonKind::Primary
@@ -463,11 +453,11 @@ impl Root {
         let action_btn: AnyElement = if view.enabled {
             self.settings_stop(
                 div()
-                    .id("gravecord-update-action-press")
+                    .id("ddrt-update-action-press")
                     .flex_none()
                     .rounded(px(8.))
-                    .child(button("gravecord-update-action", view.button_label, btn_kind)),
-                "gravecord-update-action",
+                    .child(button("ddrt-update-action", view.button_label, btn_kind)),
+                "ddrt-update-action",
                 8.,
                 cx,
             )
@@ -482,17 +472,35 @@ impl Root {
             .into_any_element()
         } else {
             div()
-                .id("gravecord-update-action-disabled")
+                .id("ddrt-update-action-disabled")
                 .flex_none()
                 .opacity(0.5)
-                .child(button("gravecord-update-action", view.button_label, btn_kind))
+                .child(button("ddrt-update-action", view.button_label, btn_kind))
                 .into_any_element()
         };
 
-        let hero = div()
-            .flex()
-            .flex_col()
-            .gap(px(10.))
+        let card_shell = || {
+            div()
+                .p(px(16.))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(color("--border-subtle"))
+                .bg(solid("--background-surface-high"))
+                .flex()
+                .flex_col()
+        };
+
+        let section_heading = |title_text: &'static str| {
+            div()
+                .text_size(px(12.))
+                .line_height(px(16.))
+                .font_weight(FontWeight(600.))
+                .text_color(color("--text-muted"))
+                .child(title_text)
+        };
+
+        let hero = card_shell()
+            .gap(px(12.))
             .child(
                 div()
                     .flex()
@@ -503,10 +511,10 @@ impl Root {
                     .child(
                         div()
                             .flex_1()
-                            .min_w(px(180.))
+                            .min_w(px(200.))
                             .flex()
                             .items_center()
-                            .gap(px(16.))
+                            .gap(px(14.))
                             .child(app_icon)
                             .child(
                                 div()
@@ -514,16 +522,36 @@ impl Root {
                                     .min_w(px(0.))
                                     .flex()
                                     .flex_col()
-                                    .gap(px(2.))
+                                    .gap(px(3.))
                                     .child(
                                         div()
-                                            .text_size(px(24.))
-                                            .line_height(px(30.))
-                                            .font_weight(FontWeight(600.))
-                                            .text_color(color("--text-strong"))
-                                            .child("DDRT"),
+                                            .flex()
+                                            .items_baseline()
+                                            .gap(px(8.))
+                                            .child(
+                                                div()
+                                                    .text_size(px(22.))
+                                                    .line_height(px(28.))
+                                                    .font_weight(FontWeight(600.))
+                                                    .text_color(color("--text-strong"))
+                                                    .child("DDRT"),
+                                            )
+                                            .child(
+                                                div()
+                                                    .px(px(6.))
+                                                    .py(px(2.))
+                                                    .rounded(px(4.))
+                                                    .bg(solid("--background-base-lowest"))
+                                                    .border_1()
+                                                    .border_color(color("--border-subtle"))
+                                                    .text_size(px(11.))
+                                                    .line_height(px(14.))
+                                                    .font_weight(FontWeight(500.))
+                                                    .text_color(color("--text-subtle"))
+                                                    .child(subtitle),
+                                            ),
                                     )
-                                    .child(subtle(subtitle)),
+                                    .child(subtle("discord developer rusttool \u{00b7} Native Rust desktop client")),
                             ),
                     )
                     .child(action_btn),
@@ -531,7 +559,10 @@ impl Root {
             .when_some(view.note, |col, note| {
                 col.child(
                     div()
-                        .text_size(px(14.))
+                        .pt(px(10.))
+                        .border_t_1()
+                        .border_color(color("--border-subtle"))
+                        .text_size(px(13.))
                         .line_height(px(18.))
                         .text_color(color(if view.is_error {
                             "--text-feedback-critical"
@@ -543,9 +574,21 @@ impl Root {
             })
             .into_any_element();
 
-        let mut sections = vec![hero];
+        let plugin_count = crate::plugins::DEFS.len();
+        let enabled_count = crate::plugins::with(|s| {
+            crate::plugins::DEFS
+                .iter()
+                .filter(|d| s.is_on(d.id))
+                .count()
+        });
+        let memory_text = self
+            .settings_extra
+            .memory
+            .bytes
+            .map(format_memory_mb)
+            .unwrap_or_else(|| "Unavailable".to_owned());
 
-        let quick_card = |id: &'static str, title: &'static str, icon_name: &'static str| {
+        let stat_tile = |id: &'static str, title: &'static str, value: String, detail: &'static str| {
             div()
                 .id(id)
                 .flex_1()
@@ -555,64 +598,152 @@ impl Root {
                 .rounded(px(8.))
                 .border_1()
                 .border_color(color("--border-subtle"))
-                .bg(color("--background-surface-higher"))
+                .bg(solid("--background-surface-high"))
                 .flex()
-                .items_center()
-                .gap(px(10.))
-                .cursor_pointer()
-                .hover(|s| s.bg(color("--background-mod-subtle")))
-                .child(mask_icon(icon_name, 18., "--text-default"))
+                .flex_col()
+                .gap(px(4.))
                 .child(
                     div()
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(color("--text-strong"))
+                        .text_size(px(12.))
+                        .line_height(px(16.))
+                        .font_weight(FontWeight(500.))
+                        .text_color(color("--text-muted"))
                         .child(title),
                 )
+                .child(
+                    div()
+                        .text_size(px(16.))
+                        .line_height(px(20.))
+                        .font_weight(FontWeight(600.))
+                        .text_color(color("--text-strong"))
+                        .child(value),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .line_height(px(16.))
+                        .text_color(color("--text-subtle"))
+                        .child(detail),
+                )
         };
+
+        let runtime_summary = div()
+            .flex()
+            .flex_wrap()
+            .gap(px(10.))
+            .child(stat_tile(
+                "ddrt-stat-engine",
+                "Engine",
+                "Rust + GPUI".to_owned(),
+                if cfg!(windows) { "Windows x64" } else { "Linux x64" },
+            ))
+            .child(stat_tile(
+                "ddrt-stat-plugins",
+                "Plugins",
+                format!("{enabled_count} / {plugin_count} active"),
+                "Native modules",
+            ))
+            .child(stat_tile(
+                "ddrt-stat-memory",
+                "Memory in use",
+                memory_text,
+                "Private working set",
+            ))
+            .into_any_element();
+
+        let mut sections = vec![hero, div().h(px(16.)).into_any_element(), runtime_summary];
+
+        let quick_card = |id: &'static str, title: &'static str, subtitle_text: &'static str, icon_name: &'static str| {
+            div()
+                .id(id)
+                .flex_1()
+                .min_w(px(160.))
+                .px(px(14.))
+                .py(px(12.))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(color("--border-subtle"))
+                .bg(solid("--background-surface-high"))
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .cursor_pointer()
+                .hover(|s| s.bg(color("--background-mod-subtle")))
+                .child(mask_icon(icon_name, 20., "--text-default"))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.))
+                        .child(
+                            div()
+                                .text_size(px(14.))
+                                .line_height(px(18.))
+                                .font_weight(FontWeight(600.))
+                                .text_color(color("--text-strong"))
+                                .child(title),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .line_height(px(16.))
+                                .text_color(color("--text-subtle"))
+                                .child(subtitle_text),
+                        ),
+                )
+        };
+        sections.push(div().h(px(20.)).into_any_element());
         sections.push(
             div()
                 .flex()
                 .flex_col()
                 .gap(px(8.))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight(600.))
-                        .text_color(color("--text-muted"))
-                        .child("Quick Actions"),
-                )
+                .child(section_heading("QUICK ACTIONS"))
                 .child(
                     div()
                         .flex()
                         .flex_wrap()
-                        .gap(px(8.))
+                        .gap(px(10.))
                         .child(
-                            quick_card("ddrt-qa-bug", "Report a Bug", "report_bug").on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    this.settings_subpage_open(
-                                        super::actions::Subpage::ReportBug,
-                                        cx,
-                                    );
-                                }),
-                            ),
+                            self.settings_stop(
+                                quick_card("ddrt-qa-bug", "Report a Bug", "Logs & issue tracker", "report_bug"),
+                                "ddrt-qa-bug",
+                                8.,
+                                cx,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.settings_subpage_open(
+                                    super::actions::Subpage::ReportBug,
+                                    cx,
+                                );
+                            })),
                         )
                         .child(
-                            quick_card("ddrt-qa-themes", "Edit Themes", "appearance").on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    this.open_settings_page("themes", cx);
-                                }),
-                            ),
+                            self.settings_stop(
+                                quick_card("ddrt-qa-themes", "Themes", "Quick CSS & stores", "appearance"),
+                                "ddrt-qa-themes",
+                                8.,
+                                cx,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.open_settings_page("themes", cx);
+                            })),
                         )
                         .child(
-                            quick_card("ddrt-qa-source", "View Source Code", "developer").on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    this.settings_open_url(
-                                        "https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust",
-                                        cx,
-                                    );
-                                }),
-                            ),
+                            self.settings_stop(
+                                quick_card("ddrt-qa-source", "Source Code", "GitHub repository", "developer"),
+                                "ddrt-qa-source",
+                                8.,
+                                cx,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.settings_open_url(
+                                    "https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust",
+                                    cx,
+                                );
+                            })),
                         ),
                 )
                 .into_any_element(),
@@ -624,17 +755,17 @@ impl Root {
             let all_releases = self
                 .settings_stop(
                     div()
-                        .id("gravecord-all-releases")
+                        .id("ddrt-all-releases")
                         .flex_none()
                         .rounded(px(4.))
                         .cursor_pointer()
-                        .text_size(px(14.))
+                        .text_size(px(13.))
                         .line_height(px(18.))
                         .font_weight(FontWeight(500.))
                         .text_color(color("--text-link"))
                         .when(self.underline_links(), |link| link.underline())
                         .hover(|s| s.underline()),
-                    "gravecord-all-releases",
+                    "ddrt-all-releases",
                     4.,
                     cx,
                 )
@@ -643,11 +774,9 @@ impl Root {
                 }))
                 .child("All releases");
 
-            sections.push(divider());
+            sections.push(div().h(px(20.)).into_any_element());
             sections.push(
-                div()
-                    .flex()
-                    .flex_col()
+                card_shell()
                     .gap(px(12.))
                     .child(
                         div()
@@ -658,8 +787,8 @@ impl Root {
                             .gap(px(12.))
                             .child(
                                 div()
-                                    .text_size(px(18.))
-                                    .line_height(px(24.))
+                                    .text_size(px(16.))
+                                    .line_height(px(22.))
                                     .font_weight(FontWeight(600.))
                                     .text_color(color("--text-strong"))
                                     .child(notes_heading),
@@ -676,7 +805,7 @@ impl Root {
                                     .flex()
                                     .items_start()
                                     .gap(px(10.))
-                                    .pl(px(4.))
+                                    .pl(px(2.))
                                     .child(
                                         div()
                                             .mt(px(7.))
@@ -706,7 +835,7 @@ impl Root {
             self.settings_stop(
                 div()
                     .id(id)
-                    .h(px(32.))
+                    .h(px(30.))
                     .px(px(14.))
                     .rounded(px(6.))
                     .border_1()
@@ -720,7 +849,7 @@ impl Root {
                     .items_center()
                     .justify_center()
                     .cursor_pointer()
-                    .text_size(px(14.))
+                    .text_size(px(13.))
                     .line_height(px(18.))
                     .font_weight(FontWeight(500.))
                     .text_color(color(if active {
@@ -752,61 +881,33 @@ impl Root {
             .rounded(px(8.))
             .border_1()
             .border_color(color("--border-subtle"))
-            .bg(crate::ui::settings::client_theme::solid("--background-base-lowest"))
-            .child(segment("gravecord-channel-stable", Channel::Stable, "Stable", cx))
-            .child(segment("gravecord-channel-nightly", Channel::Nightly, "Nightly", cx))
+            .bg(solid("--background-base-lowest"))
+            .child(segment("ddrt-channel-stable", Channel::Stable, "Stable", cx))
+            .child(segment("ddrt-channel-nightly", Channel::Nightly, "Nightly", cx))
             .into_any_element();
 
         let channel_row = row(
             "Update channel",
-            "Nightly gets fixes first, and new bugs too.",
+            "Nightly delivers latest changes first; Stable ships verified milestones.",
             vec![channel_control],
-        );
-
-        let memory_row = self.settings_extra.memory.bytes.map(|bytes| {
-            row(
-                "Memory in use",
-                "What DDRT is using right now.",
-                vec![
-                    div()
-                        .flex_none()
-                        .text_size(px(16.))
-                        .line_height(px(20.))
-                        .font_weight(FontWeight(500.))
-                        .text_color(color("--text-strong"))
-                        .child(format_memory_mb(bytes))
-                        .into_any_element(),
-                ],
-            )
-        });
-
-        sections.push(divider());
-        sections.push(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(20.))
-                .child(channel_row)
-                .children(memory_row)
-                .into_any_element(),
         );
 
         let report_row = self
             .settings_stop(
                 div()
-                    .id("gravecord-report-bug")
+                    .id("ddrt-report-bug")
                     .flex()
                     .items_center()
                     .justify_between()
                     .gap(px(12.))
-                    .min_h(px(48.))
-                    .mx(px(-12.))
-                    .p(px(12.))
-                    .rounded(px(16.))
+                    .min_h(px(44.))
+                    .p(px(8.))
+                    .mx(px(-8.))
+                    .rounded(px(8.))
                     .cursor_pointer()
-                    .hover(|style| style.bg(color("--interactive-background-hover"))),
-                "gravecord-report-bug",
-                16.,
+                    .hover(|style| style.bg(color("--background-mod-subtle"))),
+                "ddrt-report-bug",
+                8.,
                 cx,
             )
             .on_click(cx.listener(|this, _, _, cx| {
@@ -818,25 +919,42 @@ impl Root {
                     .min_w(px(0.))
                     .flex()
                     .flex_col()
-                    .gap(px(4.))
-                    .child(label("Report a bug"))
-                    .child(subtle("Logs, crash files and where to send them.")),
+                    .gap(px(2.))
+                    .child(label("Report a bug & logs"))
+                    .child(subtle("Open app logs, crash dumps, voice debug traces, or file a GitHub issue.")),
             )
             .child(mask_icon(
                 "settings_chevron",
-                24.,
+                20.,
                 "--interactive-text-default",
             ))
             .into_any_element();
 
+        sections.push(div().h(px(20.)).into_any_element());
+        sections.push(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(section_heading("UPDATES & DIAGNOSTICS"))
+                .child(
+                    card_shell()
+                        .gap(px(16.))
+                        .child(channel_row)
+                        .child(div().h(px(1.)).bg(color("--border-subtle")))
+                        .child(report_row),
+                )
+                .into_any_element(),
+        );
+
         let server_btn = self
             .settings_stop(
                 div()
-                    .id("gravecord-server-open-press")
+                    .id("ddrt-server-open-press")
                     .flex_none()
                     .rounded(px(8.))
-                    .child(button("gravecord-server-open", "Open", ButtonKind::Secondary)),
-                "gravecord-server-open",
+                    .child(button("ddrt-server-open", "Join Server", ButtonKind::Primary)),
+                "ddrt-server-open",
                 8.,
                 cx,
             )
@@ -846,19 +964,19 @@ impl Root {
             .into_any_element();
 
         let server_row = row(
-            "𝔛𝔭𝔩𝔬𝔦𝔱ℌ𝔲𝔟",
-            "Community, help and updates.",
+            "\u{1d51b}\u{1d52d}\u{1d529}\u{1d52c}\u{1d526}\u{1d531}\u{1d50b}\u{1d532}\u{1d51f}",
+            "Community support, release notifications, and nightly announcements.",
             vec![server_btn],
         );
 
-        sections.push(divider());
+        sections.push(div().h(px(20.)).into_any_element());
         sections.push(
             div()
                 .flex()
                 .flex_col()
-                .gap(px(12.))
-                .child(report_row)
-                .child(server_row)
+                .gap(px(8.))
+                .child(section_heading("COMMUNITY"))
+                .child(card_shell().child(server_row))
                 .into_any_element(),
         );
 
@@ -1159,7 +1277,7 @@ mod tests {
             UpdatePlatform::Windows,
         );
         assert!(!win_portable.enabled);
-        assert!(win_portable.note.unwrap().contains("gravecord-setup.exe"));
+        assert!(win_portable.note.unwrap().contains("ddrt-win-x64-setup.exe"));
 
         let no_updater = updater_view_for(
             &State::NotAvailable,

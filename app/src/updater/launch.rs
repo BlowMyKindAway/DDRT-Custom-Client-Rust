@@ -738,11 +738,11 @@ pub fn begin(primary: bool, carried: Carried) -> Start {
     }
 }
 
-/// Capture builds only: with `GRAVECORD_SCRIPTED_LAUNCH_UPDATE` set, the start behaves as if an update were offered:
+/// Capture builds only: with `DDRT_SCRIPTED_LAUNCH_UPDATE` set, the start behaves as if an update were offered:
 /// the splash shows a download that never touches the network, then the main window opens. Nothing is installed.
 #[cfg(feature = "capture")]
 pub fn scripted() -> Option<Start> {
-    let script = std::env::var_os("GRAVECORD_SCRIPTED_LAUNCH_UPDATE")?;
+    let script = std::env::var_os("DDRT_SCRIPTED_LAUNCH_UPDATE")?;
     // `handover`: as if a staged setup had just been started (none is): the splash holds, then the app quits.
     if script == "handover" {
         tracing::info!(

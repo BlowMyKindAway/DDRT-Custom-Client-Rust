@@ -77,14 +77,14 @@ impl Root {
                 let private = private.iter().find(|dm| dm.id == call.channel)?;
                 Some(self.private_channel_name(private))
             });
-        name.unwrap_or_else(|| window_base_title("gravecord"))
+        name.unwrap_or_else(|| window_base_title("DDRT"))
     }
 
     pub(in crate::ui) fn sync_window_title(&mut self, window: &mut Window) {
         if self.activities.oauth_title_active {
             return;
         }
-        let name = window_base_title("gravecord");
+        let name = window_base_title("DDRT");
         let wanted = if super::passcode_lock::locked() {
             name
         } else {
@@ -107,12 +107,12 @@ mod tests {
     #[test]
     fn a_page_title_names_the_channel_and_its_server() {
         let title = |channel: Option<&str>, server| {
-            page_title(channel.map(str::to_owned), server, "gravecord")
+            page_title(channel.map(str::to_owned), server, "DDRT")
         };
-        assert_eq!(title(Some("#general"), Some("Guild")), "#general | Guild - gravecord");
-        assert_eq!(title(Some("@Alice"), None), "@Alice - gravecord");
-        assert_eq!(title(None, Some("Guild")), "Guild - gravecord");
-        assert_eq!(title(None, None), "gravecord");
+        assert_eq!(title(Some("#general"), Some("Guild")), "#general | Guild - DDRT");
+        assert_eq!(title(Some("@Alice"), None), "@Alice - DDRT");
+        assert_eq!(title(None, Some("Guild")), "Guild - DDRT");
+        assert_eq!(title(None, None), "DDRT");
     }
 
     #[test]

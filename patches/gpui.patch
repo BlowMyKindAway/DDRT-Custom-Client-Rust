@@ -12540,8 +12540,8 @@ index 8e65e6e..bb7a251 100644
          D3D11_CREATE_DEVICE_BGRA_SUPPORT
      };
 +    // The driver starts no worker threads of its own for this device: the window is drawn from one thread, and
-+    // some drivers start more than a dozen. `GRAVECORD_D3D_DRIVER_THREADS` leaves the driver its own choice.
-+    if std::env::var_os("GRAVECORD_D3D_DRIVER_THREADS").is_none() {
++    // some drivers start more than a dozen. `DDRT_D3D_DRIVER_THREADS` leaves the driver its own choice.
++    if std::env::var_os("DDRT_D3D_DRIVER_THREADS").is_none() {
 +        device_flags |= D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS;
 +    }
      unsafe {
@@ -14289,11 +14289,11 @@ index 4cce3e0..21eae17 100644
 -                gamma_ratios: gpui::get_gamma_correction_ratios(render_params.GetGamma()),
 -                grayscale_enhanced_contrast: render_params.GetGrayscaleEnhancedContrast(),
 +                gamma_ratios: gpui::get_gamma_correction_ratios(text_setting(
-+                    "GRAVECORD_TEXT_GAMMA",
++                    "DDRT_TEXT_GAMMA",
 +                    render_params.GetGamma(),
 +                )),
 +                grayscale_enhanced_contrast: text_setting(
-+                    "GRAVECORD_TEXT_CONTRAST",
++                    "DDRT_TEXT_CONTRAST",
 +                    render_params.GetGrayscaleEnhancedContrast(),
 +                ),
                  subpixel_enhanced_contrast: render_params.GetEnhancedContrast(),

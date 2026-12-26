@@ -1,6 +1,6 @@
 //! Lightweight frameless updater splash shown during in-place app updates (`--silent --launch`).
 //! Opens in a few milliseconds before `payload::load` unpacks the zstd archive, shows live phases
-//! and progress, surfaces when the user clicks `gravecord.exe` again mid-update, and offers clear
+//! and progress, surfaces when the user clicks `ddrt.exe` again mid-update, and offers clear
 //! Retry / Open / Copy / Close actions if an install cannot complete.
 #![allow(unsafe_code)]
 
@@ -215,7 +215,7 @@ impl SplashApp {
     }
 
     fn can_launch_existing(&self) -> bool {
-        self.dir.join("gravecord.exe").is_file()
+        self.dir.join("ddrt.exe").is_file()
     }
 
     fn buttons(&self) -> Vec<(Button, RECT)> {
@@ -330,7 +330,7 @@ impl SplashApp {
                 if let Ok(mut slot) = self.shared.lock.lock() {
                     *slot = None;
                 }
-                let _ = winsys::launch(&self.dir.join("gravecord.exe"), &self.dir);
+                let _ = winsys::launch(&self.dir.join("ddrt.exe"), &self.dir);
                 unsafe {
                     let _ = DestroyWindow(self.hwnd);
                 }
@@ -556,7 +556,7 @@ fn env_is(name: &str, value: &str) -> bool {
 
 /// The app was started minimized: no window is shown for its update.
 fn start_hidden() -> bool {
-    env_is("GRAVECORD_SETUP_SPLASH", "0")
+    env_is("DDRT_SETUP_SPLASH", "0")
 }
 
 fn run_install_steps(
@@ -582,7 +582,7 @@ fn run_install_steps(
     shared.set_previous(old.as_ref().map(|old| old.version.as_str()));
     let desktop = winsys::desktop_dir().ok();
     let plan = install::Plan::silent(dir.to_path_buf(), old.as_ref(), desktop.as_deref(), options);
-    let app_exe = plan.dir.join("gravecord.exe");
+    let app_exe = plan.dir.join("ddrt.exe");
 
     let close = |permille: u32| {
         shared.set_stage(
@@ -599,7 +599,7 @@ fn run_install_steps(
     };
     // Updating from the app's own button leaves its window in use until the files are ready to be swapped in. At a
     // launch there is only its splash, which goes at once.
-    let app_in_use = env_is("GRAVECORD_SETUP_APP_IN_USE", "1");
+    let app_in_use = env_is("DDRT_SETUP_APP_IN_USE", "1");
     if !app_in_use {
         close(INDETERMINATE)?;
     }
@@ -632,7 +632,7 @@ fn run_install_steps(
         "Starting DDRT\u{2026}",
         "Launching new version\u{2026}",
     );
-    // Drop the installer lock before launching so the new `gravecord.exe` never bounces back to us.
+    // Drop the installer lock before launching so the new `ddrt.exe` never bounces back to us.
     if let Ok(mut slot) = shared.lock.lock() {
         *slot = None;
     }
@@ -806,14 +806,14 @@ unsafe extern "system" fn splash_proc(
 }
 
 /// Runs an in-place app update (`--silent --launch`) behind an instant 300x350 dark Win32 splash.
-/// Respects `GRAVECORD_SETUP_SPLASH=0` (starts hidden until the user tries to open gravecord again)
-/// and `GRAVECORD_SETUP_INACTIVE=1` (shown without stealing focus on autostart).
+/// Respects `DDRT_SETUP_SPLASH=0` (starts hidden until the user tries to open gravecord again)
+/// and `DDRT_SETUP_INACTIVE=1` (shown without stealing focus on autostart).
 pub fn run_update(options: Options, exe: &Path, default_dir: PathBuf) -> anyhow::Result<i32> {
     let dir = match &options.dir {
         Some(chosen) => paths::resolve_from_disk(chosen).map_err(anyhow::Error::msg)?,
         None => default_dir,
     };
-    let start_inactive = env_is("GRAVECORD_SETUP_INACTIVE", "1");
+    let start_inactive = env_is("DDRT_SETUP_INACTIVE", "1");
 
     winsys::com_init();
     let shared = Arc::new(Shared::default());
@@ -854,7 +854,7 @@ pub fn run_update(options: Options, exe: &Path, default_dir: PathBuf) -> anyhow:
         let Ok(module) = GetModuleHandleW(None) else {
             return Ok(1);
         };
-        let class = w!("GravecordUpdaterSplash");
+        let class = w!("DdrtUpdaterSplash");
         let icon = LoadImageW(
             Some(module.into()),
             PCWSTR(std::ptr::without_provenance(1)),

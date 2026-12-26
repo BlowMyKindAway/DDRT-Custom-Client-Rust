@@ -459,7 +459,7 @@ fn ensure_wordmarks_loaded_with<F>(
 /// Fetches both wordmark masks at most once per run, off the UI thread (no account involved), and redraws when
 /// they land. A failed attempt stays marked so later renders do not retry on every frame.
 fn ensure_wordmarks_loaded(cx: &mut gpui::App) {
-    if crate::storage::is_capture_run() || std::env::var_os("GRAVECORD_INERT").is_some() {
+    if crate::storage::is_capture_run() || std::env::var_os("DDRT_INERT").is_some() {
         return;
     }
     ensure_wordmarks_loaded_with(&WORDMARKS_ATTEMPTED, fetch_wordmarks_blocking, cx);
@@ -630,7 +630,7 @@ fn decode_apng_frames(bytes: &[u8], target: Option<(u32, u32)>) -> Option<ApngAn
     let source: Arc<[u8]> = Arc::from(bytes);
     let frame_count = delays.len();
     std::thread::Builder::new()
-        .name("gravecord-apng-stream".into())
+        .name("ddrt-apng-stream".into())
         .spawn(move || apng_stream_worker(&source, target, frame_count, &tx))
         .ok()?;
     Some(anim(
@@ -958,7 +958,7 @@ fn decode_bg_video(
     let live = Arc::downgrade(&ticket);
     let source: Arc<[u8]> = Arc::from(bytes);
     std::thread::Builder::new()
-        .name("gravecord-cp-backdrop".into())
+        .name("ddrt-cp-backdrop".into())
         .spawn(move || {
             if let Err(error) = crate::video_clip::stream(&source, size, 0, &live, &raw_tx)
                 && live.strong_count() != 0
@@ -968,7 +968,7 @@ fn decode_bg_video(
         })
         .ok()?;
     std::thread::Builder::new()
-        .name("gravecord-cp-backdrop-blend".into())
+        .name("ddrt-cp-backdrop-blend".into())
         .spawn(move || {
             let _ticket = ticket;
             for (index, mut frame) in raw_rx {

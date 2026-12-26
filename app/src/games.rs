@@ -712,7 +712,7 @@ fn is_non_game_window_host(exe_name: &str) -> bool {
             | "discord.exe"
             | "discordptb.exe"
             | "discordcanary.exe"
-            | "gravecord.exe"
+            | "ddrt.exe"
             | "chrome.exe"
             | "msedge.exe"
             | "firefox.exe"
@@ -1048,10 +1048,10 @@ pub fn own_visible_activities(local: &[Value], remote: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-/// A harness run sends a game or scans for one only when it says so with `GRAVECORD_ALLOW_PRESENCE=1`, so a
+/// A harness run sends a game or scans for one only when it says so with `DDRT_ALLOW_PRESENCE=1`, so a
 /// capture run never changes what the account shows others.
 pub fn live_presence_allowed() -> bool {
-    std::env::var("GRAVECORD_ALLOW_PRESENCE").as_deref() == Ok("1")
+    std::env::var("DDRT_ALLOW_PRESENCE").as_deref() == Ok("1")
 }
 
 /// The emoji of a custom status as its activity carries it: a custom emoji the account may use, or a Unicode one.

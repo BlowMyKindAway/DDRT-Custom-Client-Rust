@@ -8,8 +8,8 @@ use super::CredentialError;
 use std::path::{Path, PathBuf};
 
 /// The attributes every entry carries, so a search never meets another program's items.
-const APPLICATION: &str = "gravecord";
-const LABEL: &str = "gravecord";
+const APPLICATION: &str = "ddrt";
+const LABEL: &str = "ddrt";
 
 fn attributes(target: &str) -> Vec<(&str, &str)> {
     vec![("application", APPLICATION), ("target", target)]
@@ -110,7 +110,7 @@ pub(super) mod file {
                     .filter(|dir| !dir.is_empty())
                     .map(|home| Path::new(&home).join(".local/share"))
             })?;
-        Some(data.join("gravecord").join("credentials"))
+        Some(data.join("ddrt").join("credentials"))
     }
 
     fn path(dir: &Path, target: &str) -> PathBuf {
@@ -130,7 +130,7 @@ pub(super) mod file {
             .unwrap_or_default();
         let owner = std::fs::metadata(dir).map(|meta| meta.uid()).unwrap_or(0);
         let mut hash = Sha256::new();
-        hash.update(b"gravecord credential file\0");
+        hash.update(b"ddrt credential file\0");
         hash.update(machine.trim().as_bytes());
         hash.update(owner.to_le_bytes());
         hash.finalize().into()
@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn the_sealed_file_round_trips_is_private_and_holds_no_plain_token() {
-        let dir = std::env::temp_dir().join(format!("gravecord-cred-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ddrt-cred-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let target = "gravecord-test/session";
         assert_eq!(file::read(&dir, target).unwrap(), None);

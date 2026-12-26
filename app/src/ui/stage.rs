@@ -2193,7 +2193,7 @@ impl Root {
         if topic.is_empty() || topic.chars().count() > MAX_TOPIC || open.busy {
             return;
         }
-        // Under `GRAVECORD_INERT=1` the request is refused and logged as `inert: refused Rest ...`.
+        // Under `DDRT_INERT=1` the request is refused and logged as `inert: refused Rest ...`.
         {
             open.busy = true;
             open.error = None;
@@ -2665,7 +2665,7 @@ impl Root {
                         modal::Tone::Critical,
                         move |this, _, cx| {
                             this.stage_end_confirm = None;
-                            // Under `GRAVECORD_INERT=1` the request is refused and logged.
+                            // Under `DDRT_INERT=1` the request is refused and logged.
                             let _ = this.requests.send(Request::Rest {
                                 key: None,
                                 method: reqwest::Method::DELETE,

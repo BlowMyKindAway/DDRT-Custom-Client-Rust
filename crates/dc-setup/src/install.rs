@@ -267,7 +267,7 @@ fn commit_with(
                 }
                 discard(staged);
                 return Err(anyhow::anyhow!(
-                    "Could not replace {}: {error}. Nothing was changed; close gravecord and run setup again.",
+                    "Could not replace {}: {error}. Nothing was changed; close DDRT and run setup again.",
                     item.target.display()
                 ));
             }
@@ -339,7 +339,7 @@ pub fn prepare<'a>(
     // The exe goes first in the swap; the record is added last.
     let mut files: Vec<(PathBuf, &[u8])> = Vec::new();
     let mut ordered: Vec<&crate::payload::Entry> = archive.entries.iter().collect();
-    ordered.sort_by_key(|entry| entry.path != "gravecord.exe");
+    ordered.sort_by_key(|entry| entry.path != "ddrt.exe");
     for entry in ordered {
         let target = plan
             .dir
@@ -421,7 +421,7 @@ impl Prepared<'_> {
 
         if plan.register {
             progress(920, "Adding shortcuts");
-            let exe = plan.dir.join("gravecord.exe");
+            let exe = plan.dir.join("ddrt.exe");
             for link in &self.links {
                 winsys::create_shortcut(link, &exe, &plan.dir)?;
             }
@@ -477,7 +477,7 @@ pub fn uninstall(dir: &Path, removal: &Removal) -> Result<()> {
 fn uninstall_as(dir: &Path, removal: &Removal, me: Option<&Path>) -> Result<()> {
     let Some(manifest) = read_manifest(dir) else {
         bail!(
-            "{} is not a gravecord install (no {MANIFEST}).",
+            "{} is not a DDRT install (no {MANIFEST}).",
             dir.display()
         );
     };
@@ -498,7 +498,7 @@ fn uninstall_as(dir: &Path, removal: &Removal, me: Option<&Path>) -> Result<()> 
     }
     if !leftover.is_empty() {
         bail!(
-            "Could not remove: {} (is gravecord still running?)",
+            "Could not remove: {} (is DDRT still running?)",
             leftover.join(", ")
         );
     }
@@ -523,7 +523,7 @@ fn uninstall_as(dir: &Path, removal: &Removal, me: Option<&Path>) -> Result<()> 
 }
 
 fn remove_data(dir: &Path) -> Result<()> {
-    if dir.file_name().is_some_and(|name| name == "gravecord") && dir.is_dir() {
+    if dir.file_name().is_some_and(|name| name == "ddrt" || name == "ddrt") && dir.is_dir() {
         std::fs::remove_dir_all(dir)
             .with_context(|| format!("Could not remove {}", dir.display()))?;
     }
@@ -559,9 +559,9 @@ mod tests {
     fn manifest_round_trips_and_skips_unsafe_lines() {
         let manifest = Manifest {
             version: "2".into(),
-            files: vec!["gravecord.exe".into(), "app/assets/a.svg".into()],
-            reg_keys: vec!["gravecord".into()],
-            shortcuts: vec![PathBuf::from(r"C:\x\gravecord.lnk")],
+            files: vec!["ddrt.exe".into(), "app/assets/a.svg".into()],
+            reg_keys: vec!["ddrt".into()],
+            shortcuts: vec![PathBuf::from(r"C:\x\ddrt.lnk")],
         };
         assert_eq!(Manifest::parse(&manifest.render()), manifest);
         let hostile = Manifest::parse(
@@ -573,7 +573,7 @@ mod tests {
 
     #[test]
     fn install_update_and_removal_of_files() {
-        let dir = scratch("flow").join("gravecord");
+        let dir = scratch("flow").join("ddrt");
         let mut plan = Plan::new(dir.clone());
         plan.register = false;
         std::fs::create_dir_all(&dir).unwrap();
@@ -582,7 +582,7 @@ mod tests {
         let mut last = 0;
         install(
             &archive(&[
-                "gravecord.exe",
+                "ddrt.exe",
                 "app/assets/icons/a.svg",
                 "app/assets/old.svg",
             ]),
@@ -600,7 +600,7 @@ mod tests {
 
         // An update drops files the new version no longer ships, and leaves foreign files alone.
         install(
-            &archive(&["gravecord.exe", "app/assets/icons/a.svg"]),
+            &archive(&["ddrt.exe", "app/assets/icons/a.svg"]),
             b"stub",
             &plan,
             &mut |_, _| {},
@@ -611,11 +611,11 @@ mod tests {
 
         let removal = Removal {
             purge_data: false,
-            data_dir: scratch("data").join("gravecord"),
+            data_dir: scratch("data").join("ddrt"),
         };
         uninstall(&dir, &removal).unwrap();
         // The test binary is not in the folder, so even the uninstaller copy is removed here.
-        assert!(!dir.join("gravecord.exe").exists() && !dir.join("app").exists());
+        assert!(!dir.join("ddrt.exe").exists() && !dir.join("app").exists());
         assert!(dir.join("keep-me.txt").exists(), "foreign file survives");
         assert!(!dir.join(MANIFEST).exists());
         let _ = std::fs::remove_dir_all(dir.parent().unwrap());
@@ -628,7 +628,7 @@ mod tests {
     fn record(reg: &[&str], links: &[&str]) -> Manifest {
         Manifest {
             version: "0.3.0".into(),
-            files: vec!["gravecord.exe".into(), UNINSTALLER.into()],
+            files: vec!["ddrt.exe".into(), UNINSTALLER.into()],
             reg_keys: reg.iter().map(|key| (*key).to_owned()).collect(),
             shortcuts: links.iter().map(PathBuf::from).collect(),
         }
@@ -642,36 +642,36 @@ mod tests {
         let start = base
             .join("Start Menu")
             .join("Programs")
-            .join("gravecord.lnk");
+            .join("ddrt.lnk");
         let old = record(
-            &["gravecord"],
+            &["ddrt"],
             &[
                 start.to_str().unwrap(),
-                desktop.join("gravecord.lnk").to_str().unwrap(),
+                desktop.join("ddrt.lnk").to_str().unwrap(),
             ],
         );
-        std::fs::write(desktop.join("gravecord.lnk"), b"").unwrap();
+        std::fs::write(desktop.join("ddrt.lnk"), b"").unwrap();
         // Exactly what `updater::setup_args` passes.
         let args = options(&["--silent", "--launch", "--dir", r"C:\x\gravecord"]);
-        let plan = Plan::silent(base.join("gravecord"), Some(&old), Some(&desktop), &args);
+        let plan = Plan::silent(base.join("ddrt"), Some(&old), Some(&desktop), &args);
         assert!(plan.register);
         assert!(
             plan.desktop_shortcut,
             "the desktop shortcut stays in the record"
         );
-        assert_eq!(plan.reg_key, "gravecord");
-        assert_eq!(plan.shortcut_name, "gravecord");
+        assert_eq!(plan.reg_key, "ddrt");
+        assert_eq!(plan.shortcut_name, "ddrt");
         // One that was deleted does not come back, unless it is asked for.
-        std::fs::remove_file(desktop.join("gravecord.lnk")).unwrap();
-        let plan = Plan::silent(base.join("gravecord"), Some(&old), Some(&desktop), &args);
+        std::fs::remove_file(desktop.join("ddrt.lnk")).unwrap();
+        let plan = Plan::silent(base.join("ddrt"), Some(&old), Some(&desktop), &args);
         assert!(plan.register && !plan.desktop_shortcut);
-        assert_eq!(plan.shortcut_name, "gravecord");
+        assert_eq!(plan.shortcut_name, "ddrt");
         let asked = options(&["--silent", "--desktop", "--dir", r"C:\x\gravecord"]);
-        let plan = Plan::silent(base.join("gravecord"), Some(&old), Some(&desktop), &asked);
+        let plan = Plan::silent(base.join("ddrt"), Some(&old), Some(&desktop), &asked);
         assert!(plan.desktop_shortcut);
         // Without one, none is added.
-        let old = record(&["gravecord"], &[start.to_str().unwrap()]);
-        let plan = Plan::silent(base.join("gravecord"), Some(&old), Some(&desktop), &args);
+        let old = record(&["ddrt"], &[start.to_str().unwrap()]);
+        let plan = Plan::silent(base.join("ddrt"), Some(&old), Some(&desktop), &args);
         assert!(plan.register && !plan.desktop_shortcut);
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -682,22 +682,22 @@ mod tests {
         let desktop = base.join("Desktop");
         std::fs::create_dir_all(&desktop).unwrap();
         let old = record(
-            &["gravecord-uptest"],
+            &["ddrt-uptest"],
             &[
-                desktop.join("gravecord uptest.lnk").to_str().unwrap(),
+                desktop.join("ddrt uptest.lnk").to_str().unwrap(),
                 base.join("Programs")
-                    .join("gravecord uptest.lnk")
+                    .join("ddrt uptest.lnk")
                     .to_str()
                     .unwrap(),
             ],
         );
-        std::fs::write(desktop.join("gravecord uptest.lnk"), b"").unwrap();
+        std::fs::write(desktop.join("ddrt uptest.lnk"), b"").unwrap();
         let args = options(&["--silent", "--launch", "--dir", r"C:\x\uptest"]);
         let plan = Plan::silent(base.join("uptest"), Some(&old), Some(&desktop), &args);
         assert!(plan.register && plan.desktop_shortcut);
-        assert_eq!(plan.reg_key, "gravecord-uptest", "not the default key");
+        assert_eq!(plan.reg_key, "ddrt-uptest", "not the default key");
         assert_eq!(
-            plan.shortcut_name, "gravecord uptest",
+            plan.shortcut_name, "ddrt uptest",
             "not the default shortcut"
         );
         // An install made with --no-register stays unregistered.
@@ -713,27 +713,27 @@ mod tests {
         assert!(plan.register && !plan.desktop_shortcut);
         assert_eq!(
             (plan.reg_key.as_str(), plan.shortcut_name.as_str()),
-            ("gravecord", "gravecord")
+            ("DDRT", "DDRT")
         );
         let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
     fn the_command_line_still_overrides_what_the_record_chose() {
-        let old = record(&["gravecord-a"], &[r"C:\nowhere\Programs\gravecord a.lnk"]);
+        let old = record(&["ddrt-a"], &[r"C:\nowhere\Programs\DDRT a.lnk"]);
         let args = options(&[
             "--silent",
             "--dir",
             r"C:\x\a",
             "--reg-key",
-            "gravecord-b",
+            "ddrt-b",
             "--shortcut-name",
-            "gravecord b",
+            "ddrt b",
             "--desktop",
         ]);
         let plan = Plan::silent(PathBuf::from(r"C:\x\a"), Some(&old), None, &args);
-        assert_eq!(plan.reg_key, "gravecord-b");
-        assert_eq!(plan.shortcut_name, "gravecord b");
+        assert_eq!(plan.reg_key, "ddrt-b");
+        assert_eq!(plan.shortcut_name, "ddrt b");
         assert!(plan.register && plan.desktop_shortcut);
         let args = options(&["--silent", "--dir", r"C:\x\a", "--no-register"]);
         assert!(!Plan::silent(PathBuf::from(r"C:\x\a"), Some(&old), None, &args).register);
@@ -746,7 +746,7 @@ mod tests {
     #[test]
     fn shortcuts_the_new_record_drops_are_removed_with_it() {
         let base = scratch("drop-links");
-        let dir = base.join("gravecord");
+        let dir = base.join("ddrt");
         std::fs::create_dir_all(&dir).unwrap();
         let link = base.join("old shortcut.lnk");
         std::fs::write(&link, "lnk").unwrap();
@@ -755,7 +755,7 @@ mod tests {
         std::fs::write(dir.join(MANIFEST), old.render()).unwrap();
         // An explicitly unregistered run: the new record lists no shortcut, so the old one goes.
         install(
-            &archive(&["gravecord.exe"]),
+            &archive(&["ddrt.exe"]),
             b"stub",
             &plan_in(&dir),
             &mut |_, _| {},
@@ -773,7 +773,7 @@ mod tests {
         std::fs::write(dir.join("a.txt"), "x").unwrap();
         let removal = Removal {
             purge_data: true,
-            data_dir: dir.join("gravecord"),
+            data_dir: dir.join("ddrt"),
         };
         assert!(uninstall(&dir, &removal).is_err());
         assert!(dir.join("a.txt").exists());
@@ -781,15 +781,15 @@ mod tests {
     }
 
     #[test]
-    fn data_is_only_removed_when_asked_and_named_gravecord() {
+    fn data_is_only_removed_when_asked_and_named_ddrt() {
         let base = scratch("purge");
-        let data = base.join("gravecord");
+        let data = base.join("ddrt");
         std::fs::create_dir_all(&data).unwrap();
         std::fs::write(data.join("storage.json"), "{}").unwrap();
         remove_data(&base.join("other")).unwrap();
         assert!(data.exists());
         remove_data(&base).unwrap();
-        assert!(base.exists(), "a folder not named gravecord is left alone");
+        assert!(base.exists(), "a folder not named ddrt is left alone");
         remove_data(&data).unwrap();
         assert!(!data.exists());
         let _ = std::fs::remove_dir_all(&base);
@@ -797,9 +797,9 @@ mod tests {
 
     #[test]
     fn refuses_system_folders() {
-        let mut plan = Plan::new(PathBuf::from(r"C:\Windows\gravecord"));
+        let mut plan = Plan::new(PathBuf::from(r"C:\Windows\ddrt"));
         plan.register = false;
-        assert!(install(&archive(&["gravecord.exe"]), b"s", &plan, &mut |_, _| {}).is_err());
+        assert!(install(&archive(&["ddrt.exe"]), b"s", &plan, &mut |_, _| {}).is_err());
     }
 
     fn plan_in(dir: &Path) -> Plan {
@@ -842,9 +842,9 @@ mod tests {
 
     #[test]
     fn a_failed_staging_leaves_the_old_install_untouched_and_no_staged_files() {
-        let dir = scratch("stagefail").join("gravecord");
+        let dir = scratch("stagefail").join("ddrt");
         let plan = plan_in(&dir);
-        let files = ["gravecord.exe", "app/assets/a.svg", "app/assets/b.svg"];
+        let files = ["ddrt.exe", "app/assets/a.svg", "app/assets/b.svg"];
         install(&versioned("1", &files), b"stub1", &plan, &mut |_, _| {}).unwrap();
         // A non-empty folder where b.svg's staged file must go: the third write fails.
         let block = dir.join("app/assets/b.svg.gc-new");
@@ -855,13 +855,13 @@ mod tests {
             .to_string();
         assert!(error.contains("b.svg"), "{error}");
         assert_eq!(
-            std::fs::read(dir.join("gravecord.exe")).unwrap(),
-            b"1:gravecord.exe"
+            std::fs::read(dir.join("ddrt.exe")).unwrap(),
+            b"1:ddrt.exe"
         );
         assert_eq!(std::fs::read(dir.join(UNINSTALLER)).unwrap(), b"stub1");
         assert_eq!(read_manifest(&dir).unwrap().version, "1");
         assert!(!dir.join("app/assets/a.svg.gc-new").exists());
-        assert!(!dir.join("gravecord.exe.gc-new").exists());
+        assert!(!dir.join("ddrt.exe.gc-new").exists());
         let _ = std::fs::remove_dir_all(dir.parent().unwrap());
     }
 
@@ -869,9 +869,9 @@ mod tests {
     fn an_update_leaves_files_that_did_not_change_alone() {
         use std::os::windows::fs::OpenOptionsExt;
         const FILE_SHARE_READ: u32 = 1;
-        let dir = scratch("unchanged").join("gravecord");
+        let dir = scratch("unchanged").join("ddrt");
         let plan = plan_in(&dir);
-        let files = ["gravecord.exe", "app/assets/a.svg"];
+        let files = ["ddrt.exe", "app/assets/a.svg"];
         install(&versioned("1", &files), b"stub", &plan, &mut |_, _| {}).unwrap();
         // Readable but not replaceable: an update that swapped it would fail.
         let held = std::fs::OpenOptions::new()
@@ -886,7 +886,7 @@ mod tests {
         install(&next, b"stub", &plan, &mut |permille, _| last = permille).unwrap();
         drop(held);
         assert_eq!(last, 1000);
-        assert_eq!(std::fs::read(dir.join("gravecord.exe")).unwrap(), b"new exe");
+        assert_eq!(std::fs::read(dir.join("ddrt.exe")).unwrap(), b"new exe");
         assert_eq!(read_manifest(&dir).unwrap().version, "2");
         assert!(strays(&dir).is_empty(), "{:?}", strays(&dir));
         let _ = std::fs::remove_dir_all(dir.parent().unwrap());
@@ -894,24 +894,24 @@ mod tests {
 
     #[test]
     fn a_prepared_update_changes_nothing_until_it_is_finished() {
-        let dir = scratch("prepared").join("gravecord");
+        let dir = scratch("prepared").join("ddrt");
         let plan = plan_in(&dir);
-        let files = ["gravecord.exe", "app/assets/a.svg"];
+        let files = ["ddrt.exe", "app/assets/a.svg"];
         install(&versioned("1", &files), b"stub1", &plan, &mut |_, _| {}).unwrap();
         let next = versioned("2", &files);
-        let exe = || std::fs::read(dir.join("gravecord.exe")).unwrap();
+        let exe = || std::fs::read(dir.join("ddrt.exe")).unwrap();
         let prepared = prepare(&next, b"stub2", &plan, &mut |_, _| {}).unwrap();
-        assert_eq!(exe(), b"1:gravecord.exe");
+        assert_eq!(exe(), b"1:ddrt.exe");
         assert!(!strays(&dir).is_empty());
         drop(prepared);
-        assert_eq!(exe(), b"1:gravecord.exe");
+        assert_eq!(exe(), b"1:ddrt.exe");
         assert_eq!(read_manifest(&dir).unwrap().version, "1");
         assert!(strays(&dir).is_empty(), "{:?}", strays(&dir));
         prepare(&next, b"stub2", &plan, &mut |_, _| {})
             .unwrap()
             .finish(&mut |_, _| {})
             .unwrap();
-        assert_eq!(exe(), b"2:gravecord.exe");
+        assert_eq!(exe(), b"2:ddrt.exe");
         assert!(strays(&dir).is_empty(), "{:?}", strays(&dir));
         let _ = std::fs::remove_dir_all(dir.parent().unwrap());
     }
@@ -919,9 +919,9 @@ mod tests {
     #[test]
     fn a_locked_file_during_the_swap_rolls_the_exe_back() {
         use std::os::windows::fs::OpenOptionsExt;
-        let dir = scratch("swapfail").join("gravecord");
+        let dir = scratch("swapfail").join("ddrt");
         let plan = plan_in(&dir);
-        let files = ["gravecord.exe", "app/assets/a.svg"];
+        let files = ["ddrt.exe", "app/assets/a.svg"];
         install(&versioned("1", &files), b"stub1", &plan, &mut |_, _| {}).unwrap();
         // The exe swaps first and succeeds; a.svg is held open with no sharing, so its swap fails.
         let held = std::fs::OpenOptions::new()
@@ -938,8 +938,8 @@ mod tests {
         );
         drop(held);
         assert_eq!(
-            std::fs::read(dir.join("gravecord.exe")).unwrap(),
-            b"1:gravecord.exe"
+            std::fs::read(dir.join("ddrt.exe")).unwrap(),
+            b"1:ddrt.exe"
         );
         assert_eq!(
             std::fs::read(dir.join("app/assets/a.svg")).unwrap(),
@@ -950,8 +950,8 @@ mod tests {
         // With the lock gone the same update goes through.
         install(&versioned("2", &files), b"stub2", &plan, &mut |_, _| {}).unwrap();
         assert_eq!(
-            std::fs::read(dir.join("gravecord.exe")).unwrap(),
-            b"2:gravecord.exe"
+            std::fs::read(dir.join("ddrt.exe")).unwrap(),
+            b"2:ddrt.exe"
         );
         assert_eq!(read_manifest(&dir).unwrap().version, "2");
         assert!(strays(&dir).is_empty());
@@ -960,9 +960,9 @@ mod tests {
 
     #[test]
     fn a_failure_injected_mid_swap_restores_every_earlier_step() {
-        let dir = scratch("inject").join("gravecord");
+        let dir = scratch("inject").join("ddrt");
         std::fs::create_dir_all(&dir).unwrap();
-        let names = ["gravecord.exe", "b", "c", "new-only"];
+        let names = ["ddrt.exe", "b", "c", "new-only"];
         for name in &names[..3] {
             std::fs::write(dir.join(name), format!("old-{name}")).unwrap();
         }
@@ -997,13 +997,13 @@ mod tests {
 
     #[test]
     fn a_crash_between_swaps_is_completed_by_running_setup_again() {
-        let dir = scratch("crash").join("gravecord");
+        let dir = scratch("crash").join("ddrt");
         let plan = plan_in(&dir);
-        let files = ["gravecord.exe", "app/assets/a.svg"];
+        let files = ["ddrt.exe", "app/assets/a.svg"];
         install(&versioned("1", &files), b"stub1", &plan, &mut |_, _| {}).unwrap();
         // The state a crash leaves: exe swapped (old one parked), assets still old, staged files lying around.
-        std::fs::rename(dir.join("gravecord.exe"), dir.join("gravecord.exe.gc-old")).unwrap();
-        std::fs::write(dir.join("gravecord.exe"), "2:gravecord.exe").unwrap();
+        std::fs::rename(dir.join("ddrt.exe"), dir.join("ddrt.exe.gc-old")).unwrap();
+        std::fs::write(dir.join("ddrt.exe"), "2:ddrt.exe").unwrap();
         std::fs::write(dir.join("app/assets/a.svg.gc-new"), "half").unwrap();
         install(&versioned("2", &files), b"stub2", &plan, &mut |_, _| {}).unwrap();
         assert_eq!(
@@ -1018,10 +1018,10 @@ mod tests {
     #[test]
     fn uninstall_skips_the_running_uninstaller_under_any_spelling() {
         let base = scratch("spelling");
-        let dir = base.join("Gravecord Ünï");
+        let dir = base.join("DDRT Ünï");
         let plan = plan_in(&dir);
         install(
-            &versioned("1", &["gravecord.exe", "app/assets/a.svg"]),
+            &versioned("1", &["ddrt.exe", "app/assets/a.svg"]),
             b"stub",
             &plan,
             &mut |_, _| {},
@@ -1029,19 +1029,19 @@ mod tests {
         .unwrap();
         let removal = || Removal {
             purge_data: false,
-            data_dir: base.join("data").join("gravecord"),
+            data_dir: base.join("data").join("ddrt"),
         };
         let upper = PathBuf::from(dir.join(UNINSTALLER).to_string_lossy().to_uppercase());
         uninstall_as(&dir, &removal(), Some(&upper)).unwrap();
         assert!(dir.join(UNINSTALLER).exists(), "upper-case spelling");
-        assert!(!dir.join("gravecord.exe").exists() && !dir.join(MANIFEST).exists());
+        assert!(!dir.join("ddrt.exe").exists() && !dir.join(MANIFEST).exists());
         // Forward slashes and a dotted spelling, on a fresh install.
         for spelling in [
             PathBuf::from(dir.join(UNINSTALLER).to_string_lossy().replace('\\', "/")),
             dir.join("app").join("..").join(UNINSTALLER),
         ] {
             install(
-                &versioned("1", &["gravecord.exe"]),
+                &versioned("1", &["ddrt.exe"]),
                 b"stub",
                 &plan,
                 &mut |_, _| {},

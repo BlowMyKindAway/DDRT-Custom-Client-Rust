@@ -256,7 +256,7 @@ impl Root {
         use crate::branding::{self, IconSet};
         let selected = branding::selected();
         let options = [
-            (IconSet::Gravecord, "DDRT"),
+            (IconSet::Ddrt, "DDRT"),
             (IconSet::Original, dc_intl::tr("Original")),
             (IconSet::Custom, dc_intl::tr("Custom")),
         ]
@@ -300,6 +300,7 @@ impl Root {
                     }
                     branding::select(set);
                     crate::notifications::refresh_window_icons(window);
+                    this.refresh_notification_badge();
                     cx.notify();
                 }))
                 .child(picture)
@@ -364,6 +365,7 @@ impl Root {
             let _ = this.update(cx, |this, cx| {
                 if kept {
                     crate::branding::custom_kept();
+                    this.refresh_notification_badge();
                 } else {
                     this.put_app_toast("That picture could not be used".to_owned(), false, cx);
                 }

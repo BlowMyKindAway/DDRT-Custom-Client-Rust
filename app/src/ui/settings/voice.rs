@@ -128,7 +128,7 @@ static DELAY_ROW: Node = Node::Custom {
     height: 68.,
 };
 /// gravecord's own switch under the keybind, not in the official client: the generated pages stay as captured.
-pub(super) const HIDE_BUTTON: &str = "gravecord_ptt_hide_mouse_button";
+pub(super) const HIDE_BUTTON: &str = "ddrt_ptt_hide_mouse_button";
 static HIDE_BUTTON_ROW: Node = Node::Switch {
     key: HIDE_BUTTON,
     label: "Hide this mouse button from other apps (the browser won't go back or forward)",
@@ -3882,7 +3882,7 @@ mod tests {
     /// language is set, gets it back. The language is the whole process's, so the check runs in one of its own.
     #[test]
     fn a_profile_picked_in_another_language_is_there_at_the_next_start() {
-        const CHILD: &str = "GRAVECORD_TEST_PROFILE_LANGUAGE";
+        const CHILD: &str = "DDRT_TEST_PROFILE_LANGUAGE";
         const NAME: &str = "a_profile_picked_in_another_language_is_there_at_the_next_start";
         if std::env::var_os(CHILD).is_none() {
             let path = module_path!().split_once("::").unwrap().1;

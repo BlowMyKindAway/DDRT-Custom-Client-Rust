@@ -183,7 +183,7 @@ impl Runtime {
         let worker_buttons = call_buttons.clone();
         #[cfg(windows)]
         if std::thread::Builder::new()
-            .name("gravecord-notifications".to_owned())
+            .name("ddrt-notifications".to_owned())
             .spawn(move || windows::run(receiver, updates, worker_generation, worker_buttons))
             .is_err()
         {
@@ -202,7 +202,7 @@ impl Runtime {
         }
         #[cfg(target_os = "linux")]
         if std::thread::Builder::new()
-            .name("gravecord-notifications".to_owned())
+            .name("ddrt-notifications".to_owned())
             .spawn(move || linux::run(receiver, updates))
             .is_err()
         {
@@ -510,7 +510,7 @@ mod tests {
     }
     #[test]
     fn the_notifier_and_the_shortcut_use_the_same_pinned_identity() {
-        assert_eq!(APP_ID, "gravecord.desktop");
+        assert_eq!(APP_ID, "ddrt.desktop");
     }
     #[test]
     fn sound_bursts_keep_one_leading_and_one_latest_trailing_sound() {

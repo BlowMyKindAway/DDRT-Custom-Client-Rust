@@ -82,7 +82,7 @@ pub fn subsonic_now_playing_url(
     let base = normalized_base_url(server_url)?;
     let token = md5_hex(&format!("{password}{salt}"));
     Some(format!(
-        "{base}/rest/getNowPlaying.view?u={}&t={token}&s={}&v=1.12.0&c=gravecord-rpc&f=json",
+        "{base}/rest/getNowPlaying.view?u={}&t={token}&s={}&v=1.12.0&c=ddrt-rpc&f=json",
         percent_encode(username),
         percent_encode(salt)
     ))
@@ -100,7 +100,7 @@ pub fn subsonic_album_info_url(
     let base = normalized_base_url(server_url)?;
     let token = md5_hex(&format!("{password}{salt}"));
     Some(format!(
-        "{base}/rest/getAlbumInfo2.view?id={}&u={}&t={token}&s={}&v=1.14.0&c=gravecord-rpc&f=json",
+        "{base}/rest/getAlbumInfo2.view?id={}&u={}&t={token}&s={}&v=1.14.0&c=ddrt-rpc&f=json",
         percent_encode(album_id),
         percent_encode(username),
         percent_encode(salt)

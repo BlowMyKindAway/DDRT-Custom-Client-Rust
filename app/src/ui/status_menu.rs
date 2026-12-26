@@ -397,7 +397,7 @@ impl Root {
         }
         // Headless runs set this so a scripted click can never change the account's visible status.
         #[cfg(feature = "capture")]
-        if std::env::var_os("GRAVECORD_NO_SETTINGS_WRITE").is_some() {
+        if std::env::var_os("DDRT_NO_SETTINGS_WRITE").is_some() {
             return;
         }
         self.send_settings_patch(patch, None);
@@ -447,7 +447,7 @@ impl Root {
         });
         self.refresh_focus_mode(cx);
         #[cfg(feature = "capture")]
-        if std::env::var_os("GRAVECORD_NO_SETTINGS_WRITE").is_some() {
+        if std::env::var_os("DDRT_NO_SETTINGS_WRITE").is_some() {
             self.focus_mode_answered(serial, true, cx);
             return;
         }
@@ -2555,7 +2555,7 @@ mod tests {
                     assert!(root.focus_mode.timer.is_some());
                     assert_eq!(root.stores.status, "invisible");
                     assert_eq!(root.notification_switch_value("focus_mode"), Some(true));
-                    if std::env::var_os("GRAVECORD_NO_SETTINGS_WRITE").is_some() {
+                    if std::env::var_os("DDRT_NO_SETTINGS_WRITE").is_some() {
                         assert!(root.focus_mode.pending.is_none());
                         root.toggle_focus_mode(cx);
                         assert!(!root.focus_mode.active);

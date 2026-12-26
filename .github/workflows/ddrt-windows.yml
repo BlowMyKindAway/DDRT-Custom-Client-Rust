@@ -115,8 +115,8 @@ jobs:
       - name: Set dist dir
         shell: bash
         run: |
-          echo "GRAVECORD_NIGHTLY_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
-          echo "GRAVECORD_DIST_DIR=$RUNNER_TEMP/dist" >> "$GITHUB_ENV"
+          echo "DDRT_NIGHTLY_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
+          echo "DDRT_DIST_DIR=$RUNNER_TEMP/dist" >> "$GITHUB_ENV"
 
       - name: Build & package (x64)
         shell: pwsh
@@ -131,8 +131,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p packages
-          cp "$GRAVECORD_DIST_DIR/gravecord-setup.exe" packages/ddrt-win-x64-setup.exe
-          cp "$GRAVECORD_DIST_DIR/gravecord-portable.zip" packages/ddrt-win-x64-portable.zip
+          cp "$DDRT_DIST_DIR/ddrt-setup.exe" packages/ddrt-win-x64-setup.exe
+          cp "$DDRT_DIST_DIR/ddrt-portable.zip" packages/ddrt-win-x64-portable.zip
           cd packages
           sha256sum * > "SHA256SUMS-win-x64.txt"
 

@@ -1,20 +1,19 @@
 //! The picture of the two update windows, the app's (`app/src/ui/update_splash.rs`) and the setup's
-//! (`dc-setup/src/update_ui.rs`): the gravecord mark, which fills up from its foot with the progress while its eyes
+//! (`dc-setup/src/update_ui.rs`): the DDRT mark, which fills up from its base with the progress while its eyes
 //! follow it. Only the shape and its motion are here, in the mark's own units; each window draws them its own way.
 
 /// The box the mark is drawn in: left, top, width and height.
 pub const VIEW: [f32; 4] = [2., 2.5, 12., 11.];
-/// Where the outline starts; [`OUTLINE`] goes on from there and ends in this point. The head is flat on top and its
-/// curves run on into the sides: the 16px icon's outline meets in a corner there, which shows as a tip at this size.
-pub const START: (f32, f32) = (3., 13.);
+/// Where the outline starts; [`OUTLINE`] traces a circular badge ending back at this point.
+pub const START: (f32, f32) = (8., 13.);
 /// The outline after [`START`].
 pub const OUTLINE: [Segment; 6] = [
-    Segment::Line((3.85, 7.)),
-    Segment::Curve((4.2, 4.4), (5.6, 3.), (7.9, 3.)),
-    Segment::Line((8.9, 3.)),
-    Segment::Curve((11.6, 3.), (13.04, 4.8), (12.65, 7.6)),
-    Segment::Line((11.9, 13.)),
-    Segment::Line(START),
+    Segment::Curve((6.2137, 13.0), (4.563, 12.047), (3.6699, 10.5)),
+    Segment::Curve((2.7767, 8.953), (2.7767, 7.047), (3.6699, 5.5)),
+    Segment::Curve((4.563, 3.953), (6.2137, 3.0), (8.0, 3.0)),
+    Segment::Curve((9.7863, 3.0), (11.437, 3.953), (12.3301, 5.5)),
+    Segment::Curve((13.2233, 7.047), (13.2233, 8.953), (12.3301, 10.5)),
+    Segment::Curve((11.437, 12.047), (9.7863, 13.0), (8.0, 13.0)),
 ];
 const HEAD: f32 = 3.;
 const FOOT: f32 = 13.;

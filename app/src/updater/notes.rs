@@ -1,4 +1,4 @@
-//! Plain-text extraction and sanitization of GitHub release notes for Settings > Gravecord.
+//! Plain-text extraction and sanitization of GitHub release notes for Settings > DDRT.
 //!
 //! Release text is downloaded from GitHub's release JSON (the same response the updater already fetches). Because it is
 //! untrusted remote text, it is stripped of HTML, markdown links, bare URLs, formatting marks and control/BiDi
@@ -35,7 +35,7 @@ const SKIPPED_STABLE_HEADINGS: &[&str] = &[
     "earlier fixes in this nightly series",
 ];
 
-/// Returns `(heading, plain_text_bullets)` to show on the Gravecord settings page, or `None` when nothing should be
+/// Returns `(heading, plain_text_bullets)` to show on the DDRT settings page, or `None` when nothing should be
 /// shown (offline, version mismatch, or no bullet list in the release notes).
 pub fn notes_for_display(
     running: &Version,
@@ -542,7 +542,7 @@ mod tests {
 ### Changes in this build
 
 - **Server profiles.** Editing your profile for one server shows what it takes from your main profile now.
-- **Invite to Voice ([#251](https://github.com/LoreanXavier/gravecord/issues/251)).** Clicking someone really sends the invite now.
+- **Invite to Voice ([#251](https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/issues/251)).** Clicking someone really sends the invite now.
 - **Plus menu.** Opens above the plus button.
 
 ### Earlier fixes in this nightly series
@@ -577,11 +577,11 @@ Summary paragraph.
 - **Keyboard focus fixed:** Ctrl+Tab keeps working.
 
 ### Install
-- Download `gravecord-setup.exe` below.
+- Download `ddrt-win-x64-setup.exe` below.
 
 ### Verify
 - Built from commit `485a9f3de306dec9bf0cdbfbf112066238bb20f6`.
-- SHA-256 of `gravecord-setup.exe`: `201158df7a2a`
+- SHA-256 of `ddrt-win-x64-setup.exe`: `201158df7a2a`
 
 ---
 

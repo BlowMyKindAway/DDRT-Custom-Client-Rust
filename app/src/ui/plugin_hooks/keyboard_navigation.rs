@@ -350,7 +350,7 @@ impl Root {
             PaletteAction::CopyDebugInfo => {
                 close();
                 let info = format!(
-                    "gravecord {} ({})",
+                    "DDRT {} ({})",
                     env!("CARGO_PKG_VERSION"),
                     std::env::consts::OS
                 );

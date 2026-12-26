@@ -183,7 +183,7 @@ fn redirect_allowed(feed: &Url, target: &Url, policy: Policy) -> bool {
 
 // v0.3.0 app/src/updater.rs begin
 /// The release asset that is the setup file.
-pub const SETUP_ASSET: &str = "gravecord-setup.exe";
+pub const SETUP_ASSET: &str = "ddrt-win-x64-setup.exe";
 
 /// An update the feed offers: a GitHub release as the REST API describes it (`GET /repos/{owner}/{repo}/releases/latest`
 /// or `/releases/tags/nightly`), reduced to its version and its setup asset.
@@ -358,7 +358,7 @@ fn release_answer(version: &str, setup: &[u8]) -> Vec<u8> {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
-    let base = format!("https://github.com/LoreanXavier/gravecord/releases/download/v{version}");
+    let base = format!("https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/releases/download/v{version}");
     serde_json::to_vec(&serde_json::json!({
         "tag_name": format!("v{version}"),
         "name": version,
@@ -387,7 +387,7 @@ fn release_answer(version: &str, setup: &[u8]) -> Vec<u8> {
 pub fn check(path: &Path, version: &str, public_key: &[u8; 32]) -> Result<()> {
     let setup =
         std::fs::read(path).with_context(|| format!("could not read {}", path.display()))?;
-    let feed = Url::parse("https://api.github.com/repos/LoreanXavier/gravecord/releases/latest")?;
+    let feed = Url::parse("https://api.github.com/repos/BlowMyKindAway/DDRT-Custom-Client-Rust/releases/latest")?;
     let offer = Manifest::parse(&release_answer(version, &setup), &feed, Policy::STRICT)
         .context("0.3.0 does not read the release")?;
     anyhow::ensure!(

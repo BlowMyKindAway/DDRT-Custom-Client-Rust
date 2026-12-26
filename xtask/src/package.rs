@@ -1,25 +1,25 @@
 //! `cargo xtask package`: builds the release app and the setup stub, appends the payload and writes
-//! `gravecord-dist/gravecord-setup.exe`, then refreshes the portable folder next to it.
+//! `ddrt-dist/ddrt-win-x64-setup.exe`, then refreshes the portable folder next to it.
 //!
-//! Two environment variables serve tests of the packaging itself: `GRAVECORD_DIST_DIR` writes into another folder
-//! instead of `gravecord-dist`, and `GRAVECORD_PACKAGE_SKIP_BUILD=1` reuses the release build already in
+//! Two environment variables serve tests of the packaging itself: `DDRT_DIST_DIR` writes into another folder
+//! instead of `ddrt-dist`, and `DDRT_PACKAGE_SKIP_BUILD=1` reuses the release build already in
 //! `target/dist`.
 //!
 //! The setup is signed as P.T.'s are: an update manifest (version, size and SHA-256 of the setup before it) and its
 //! Ed25519 signature are appended after the payload (`dc_release`). The app updater reads the release from GitHub's
 //! REST API and checks that signature against the public key built into it (`app/src/release_key.rs`); the release
-//! carries no file but the setup. The private key is a seed in `%USERPROFILE%\gravecord-release-keys` (or
-//! `GRAVECORD_RELEASE_KEYS`), outside every repository; it is made once, never printed and never replaced.
+//! carries no file but the setup. The private key is a seed in `%USERPROFILE%\ddrt-release-keys` (or
+//! `DDRT_RELEASE_KEYS`), outside every repository; it is made once, never printed and never replaced.
 //! `--unsigned` packages without any key: the app keeps the public key of its commit and the setup carries no update
 //! manifest, so no installed copy takes it as an update. `.github/workflows/build.yml` packages this way.
 //!
 //! Provenance: a package is made only from a clean working tree whose HEAD is on `integration` or `main`; the build is
 //! stamped with that commit and a dirty flag (`app/build.rs`), which the app shows next to its version and writes into
 //! `panic.log`, and the output prints `commit: <hash>` for the release notes. `--allow-dirty` makes a local test
-//! package anyway and stamps it dirty, as does `GRAVECORD_PACKAGE_SKIP_BUILD` (which needs `--allow-dirty`). `--check`
+//! package anyway and stamps it dirty, as does `DDRT_PACKAGE_SKIP_BUILD` (which needs `--allow-dirty`). `--check`
 //! runs the source checks alone. The signed update manifest is unchanged: the stamp is inside the app, not in it.
 //!
-//! `--update-from <folder>` also writes `gravecord-update-<version>.exe` for every `gravecord-<version>.exe` in the
+//! `--update-from <folder>` also writes `ddrt-update-<version>.exe` for every `gravecord-<version>.exe` in the
 //! folder: a signed setup that carries the exe as a patch against that version's (`dc_setup::payload`), a third of the
 //! size. The updater of an installed copy of exactly that build takes it instead of the whole setup.
 //!
@@ -35,12 +35,12 @@ use std::process::Command;
 const TARGET_DIR: &str = "target/dist";
 
 pub(crate) fn dist_dir(repo: &Path) -> PathBuf {
-    if let Some(dir) = std::env::var_os("GRAVECORD_DIST_DIR") {
+    if let Some(dir) = std::env::var_os("DDRT_DIST_DIR") {
         return PathBuf::from(dir);
     }
     repo.parent()
         .expect("repo has a parent")
-        .join("gravecord-dist")
+        .join("ddrt-dist")
 }
 
 pub(crate) fn app_version(repo: &Path) -> Result<String> {
@@ -203,7 +203,7 @@ pub fn run_args(repo: &Path, args: &[&str]) -> Result<()> {
             "--unsigned" => unsigned = true,
             "--update-from" => match rest.next() {
                 Some(folder) => update_from = Some(PathBuf::from(folder)),
-                None => bail!("--update-from takes a folder of gravecord-<version>.exe files"),
+                None => bail!("--update-from takes a folder of ddrt-<version>.exe files"),
             },
             "--check-update" => match (rest.next(), rest.next()) {
                 (Some(setup), None) => return check_update(repo, Path::new(setup)),
@@ -309,22 +309,22 @@ pub fn check_update(repo: &Path, setup: &Path) -> Result<()> {
 fn build(repo: &Path, nightly: Option<&str>, commit: &str, dirty: bool) -> Result<()> {
     let mut command = Command::new("cargo");
     command
-        .env("GRAVECORD_BUILD_COMMIT", commit)
-        .env("GRAVECORD_BUILD_DIRTY", if dirty { "1" } else { "0" });
+        .env("DDRT_BUILD_COMMIT", commit)
+        .env("DDRT_BUILD_DIRTY", if dirty { "1" } else { "0" });
     match nightly {
         Some(version) => command
-            .env("GRAVECORD_CHANNEL", "nightly")
-            .env("GRAVECORD_BUILD_VERSION", version),
+            .env("DDRT_CHANNEL", "nightly")
+            .env("DDRT_BUILD_VERSION", version),
         None => command
-            .env_remove("GRAVECORD_CHANNEL")
-            .env_remove("GRAVECORD_BUILD_VERSION"),
+            .env_remove("DDRT_CHANNEL")
+            .env_remove("DDRT_BUILD_VERSION"),
     };
     let status = command
         .current_dir(repo)
         .env("RUSTFLAGS", "-C target-feature=+crt-static")
         .env("CARGO_BUILD_JOBS", "4")
         .args(["build", "--release", "-j", "4", "--target-dir", TARGET_DIR])
-        .args(["-p", "gravecord", "-p", "dc-setup"])
+        .args(["-p", "ddrt", "-p", "dc-setup"])
         .status()
         .context("could not run cargo")?;
     if !status.success() {
@@ -342,19 +342,19 @@ fn write_replacing(path: &Path, data: &[u8]) -> std::io::Result<()> {
     })
 }
 
-const SEED_NAME: &str = "gravecord-release-ed25519.seed";
-const PUBLIC_NAME: &str = "gravecord-release-ed25519.pub";
+const SEED_NAME: &str = "ddrt-release-ed25519.seed";
+const PUBLIC_NAME: &str = "ddrt-release-ed25519.pub";
 const KEY_SOURCE: &str = "app/src/release_key.rs";
 
-/// `GRAVECORD_RELEASE_KEYS`, else `gravecord-release-keys` in the user's folder (`%USERPROFILE%`, or `$HOME` on Linux).
+/// `DDRT_RELEASE_KEYS`, else `ddrt-release-keys` in the user's folder (`%USERPROFILE%`, or `$HOME` on Linux).
 pub(crate) fn keys_dir() -> Result<PathBuf> {
-    if let Some(dir) = std::env::var_os("GRAVECORD_RELEASE_KEYS") {
+    if let Some(dir) = std::env::var_os("DDRT_RELEASE_KEYS") {
         return Ok(PathBuf::from(dir));
     }
     let home = std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
         .context("no USERPROFILE or HOME for the release keys")?;
-    Ok(PathBuf::from(home).join("gravecord-release-keys"))
+    Ok(PathBuf::from(home).join("ddrt-release-keys"))
 }
 
 pub(crate) fn hex(bytes: &[u8]) -> String {
@@ -404,7 +404,7 @@ fn key_source(public: &[u8; 32]) -> String {
         .collect();
     format!(
         "//! The release public key: the Ed25519 key `cargo xtask package` signs every setup with (`xtask/src/package.rs`).\n\
-         //! Written by that command from the key in `%USERPROFILE%\\gravecord-release-keys`; the updater refuses any setup\n\
+         //! Written by that command from the key in `%USERPROFILE%\\ddrt-release-keys`; the updater refuses any setup\n\
          //! whose signed update manifest this key does not verify (`updater::verify_signed`).\n\n\
          pub const PUBLIC_KEY: [u8; 32] = [\n{}\n];\n",
         rows.join("\n")
@@ -455,7 +455,7 @@ fn update_manifest(version: &str, channel: &str, body: &[u8], from: Option<&Base
         "version": version,
         "channel": channel,
         "package": {
-            "name": "gravecord-setup.exe",
+            "name": "ddrt-setup.exe",
             "size": body.len(),
             "sha256": hex(&dc_release::authenticode::digest(body)),
         },
@@ -479,7 +479,7 @@ struct Base {
 impl Base {
     /// The asset's name, which the updater reads the version from (`app/src/updater.rs`).
     fn update_name(&self) -> String {
-        format!("gravecord-update-{}.exe", self.version)
+        format!("ddrt-update-{}.exe", self.version)
     }
 }
 
@@ -493,7 +493,7 @@ fn bases(folder: &Path, version: &str) -> Result<Vec<Base>> {
         let named = path
             .file_name()
             .and_then(|name| name.to_str())
-            .and_then(|name| name.strip_prefix("gravecord-")?.strip_suffix(".exe"));
+            .and_then(|name| name.strip_prefix("ddrt-")?.strip_suffix(".exe"));
         if let Some(named) = named.filter(|named| *named != version) {
             bases.push(Base {
                 version: named.to_owned(),
@@ -516,7 +516,7 @@ fn write_updates(
 ) -> Result<()> {
     for old in std::fs::read_dir(dist)?.flatten() {
         let name = old.file_name().to_string_lossy().into_owned();
-        if name.starts_with("gravecord-update-") && name.ends_with(".exe") {
+        if name.starts_with("ddrt-update-") && name.ends_with(".exe") {
             std::fs::remove_file(old.path())?;
         }
     }
@@ -586,30 +586,30 @@ pub(crate) fn mirror(from: &Path, to: &Path) -> Result<()> {
 /// What happened to the portable folder.
 #[derive(Debug, PartialEq, Eq)]
 enum Portable {
-    /// `gravecord.exe` and `app\assets` in the dist folder now match the new build.
+    /// `ddrt.exe` and `app\assets` in the dist folder now match the new build.
     Refreshed,
-    /// The exe was locked. The dist folder is untouched; the complete new build is in `gravecord-next\`.
+    /// The exe was locked. The dist folder is untouched; the complete new build is in `ddrt-next\`.
     Beside(PathBuf),
 }
 
 /// Refreshes the portable build in `dist`. The exe is replaced first; only when that works are the assets mirrored, so
 /// an old exe is never left with new assets. When the exe is locked (it is running), the existing folder is
-/// left exactly as it was and the whole new build (exe plus assets) goes to `dist\gravecord-next\`.
+/// left exactly as it was and the whole new build (exe plus assets) goes to `dist\ddrt-next\`.
 fn refresh_portable(dist: &Path, app_exe: &Path, assets: &Path) -> Result<Portable> {
     let exe_data = std::fs::read(app_exe)?;
-    let target = dist.join("gravecord.exe");
+    let target = dist.join("ddrt.exe");
     match write_replacing(&target, &exe_data) {
         Ok(()) => {
             mirror(assets, &dist.join("app").join("assets"))?;
             Ok(Portable::Refreshed)
         }
         Err(error) => {
-            let next = dist.join("gravecord-next");
+            let next = dist.join("ddrt-next");
             std::fs::create_dir_all(&next)?;
-            write_replacing(&next.join("gravecord.exe"), &exe_data)?;
+            write_replacing(&next.join("ddrt.exe"), &exe_data)?;
             mirror(assets, &next.join("app").join("assets"))?;
             println!(
-                "portable gravecord.exe is locked ({error}); {} left untouched",
+                "portable ddrt.exe is locked ({error}); {} left untouched",
                 dist.display()
             );
             Ok(Portable::Beside(next))
@@ -623,7 +623,7 @@ pub(crate) fn nightly_version(base: &str) -> Result<String> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .context("the clock is before 1970")?;
-    let epoch = std::env::var_os("GRAVECORD_NIGHTLY_EPOCH");
+    let epoch = std::env::var_os("DDRT_NIGHTLY_EPOCH");
     let start = epoch.as_deref().map(|s| s.to_string_lossy());
     nightly_version_at(base, now.as_secs(), start.as_deref())
 }
@@ -633,10 +633,10 @@ fn nightly_version_at(base: &str, now: u64, start: Option<&str>) -> Result<Strin
         None => now,
         Some(value) => value
             .parse::<u64>()
-            .context("GRAVECORD_NIGHTLY_EPOCH must be a Unix time in seconds")?,
+            .context("DDRT_NIGHTLY_EPOCH must be a Unix time in seconds")?,
     };
     if time > now {
-        bail!("GRAVECORD_NIGHTLY_EPOCH is in the future");
+        bail!("DDRT_NIGHTLY_EPOCH is in the future");
     }
     Ok(format!("{base}-nightly.{}", nightly_stamp(time)))
 }
@@ -664,8 +664,8 @@ fn nightly_stamp(since_epoch: u64) -> String {
 }
 
 /// `cargo xtask package` (stable) or `cargo xtask package --channel nightly` (a tester build: version
-/// `<app version>-nightly.<UTC stamp>`, written to `gravecord-dist/nightly`). Publishing the nightly is copying its
-/// `gravecord-setup.exe` and `update.json` to the `nightly` release of the update repository.
+/// `<app version>-nightly.<UTC stamp>`, written to `ddrt-dist/nightly`). Publishing the nightly is copying its
+/// `ddrt-win-x64-setup.exe` and `update.json` to the `nightly` release of the update repository.
 pub fn run(
     repo: &Path,
     nightly: bool,
@@ -676,10 +676,10 @@ pub fn run(
 ) -> Result<()> {
     // Before anything writes into the tree (the key source below): the tree must be the commit it says it is.
     let source = read_source(repo)?;
-    let skip_build = std::env::var_os("GRAVECORD_PACKAGE_SKIP_BUILD").is_some();
+    let skip_build = std::env::var_os("DDRT_PACKAGE_SKIP_BUILD").is_some();
     if skip_build && !allow_dirty {
         bail!(
-            "GRAVECORD_PACKAGE_SKIP_BUILD reuses a build whose source cannot be checked: pass --allow-dirty for a local \
+            "DDRT_PACKAGE_SKIP_BUILD reuses a build whose source cannot be checked: pass --allow-dirty for a local \
              test package"
         );
     }
@@ -702,8 +702,8 @@ pub fn run(
         )?;
     }
     let release = repo.join(TARGET_DIR).join("release");
-    let app_exe = release.join("gravecord.exe");
-    let stub_path = release.join("gravecord-setup.exe");
+    let app_exe = release.join("ddrt.exe");
+    let stub_path = release.join("ddrt-setup.exe");
     let assets = repo.join("app/assets");
     let dist = if nightly {
         dist_dir(repo).join("nightly")
@@ -728,7 +728,7 @@ pub fn run(
         Some(key) => sign(&image, &version, channel, key, None)?,
         None => image,
     };
-    let setup = dist.join("gravecord-setup.exe");
+    let setup = dist.join("ddrt-setup.exe");
     if let Some(key) = &key {
         // Installed 0.3.0 copies must accept it as an update before it replaces anything.
         let candidate = setup.with_extension("exe.check");
@@ -757,14 +757,14 @@ pub fn run(
     if key.is_none() {
         println!("{UNSIGNED}");
     } else if nightly {
-        println!("publish: gravecord-setup.exe on the `nightly` pre-release named `{version}`");
+        println!("publish: ddrt-setup.exe on the `nightly` pre-release named `{version}`");
     } else {
-        println!("publish: gravecord-setup.exe on the release tagged v{version}");
+        println!("publish: ddrt-setup.exe on the release tagged v{version}");
     }
 
     // The portable folder. The exe may be locked because it is running; the setup is written either way.
     match refresh_portable(&dist, &app_exe, &assets)? {
-        Portable::Refreshed => println!("portable: {}", dist.join("gravecord.exe").display()),
+        Portable::Refreshed => println!("portable: {}", dist.join("ddrt.exe").display()),
         Portable::Beside(next) => println!(
             "portable NOT refreshed: complete new build (exe and app\\assets) written to {}",
             next.display()
@@ -788,34 +788,34 @@ pub fn run(
 pub(crate) const UNSIGNED: &str =
     "unsigned: for checking and testing, not a release; no installed copy takes it as an update";
 
-pub(crate) const PORTABLE_ZIP: &str = "gravecord-portable.zip";
+pub(crate) const PORTABLE_ZIP: &str = "ddrt-portable.zip";
 
 /// The text file at the top of the portable zip.
 fn portable_readme(version: &str) -> String {
     format!(
-        "gravecord {version}, portable build\r\n\
+        "DDRT {version}, portable build\r\n\
          \r\n\
-         Extract the gravecord folder anywhere you can write to and run gravecord.exe. Nothing is installed: no\r\n\
-         Start Menu entry, no Apps & features entry, no uninstaller. Settings are kept in %LOCALAPPDATA%\\gravecord\r\n\
+         Extract the ddrt folder anywhere you can write to and run ddrt.exe. Nothing is installed: no\r\n\
+         Start Menu entry, no Apps & features entry, no uninstaller. Settings are kept in %LOCALAPPDATA%\\ddrt\r\n\
          and the sign-in in Windows Credential Manager, the same places the installed app uses.\r\n\
          \r\n\
-         Updates: the portable build does not update itself. To update, download the new gravecord-portable.zip\r\n\
-         and replace this folder with the new one; your settings stay where they are. gravecord-setup.exe installs\r\n\
+         Updates: the portable build does not update itself. To update, download the new ddrt-portable.zip\r\n\
+         and replace this folder with the new one; your settings stay where they are. ddrt-win-x64-setup.exe installs\r\n\
          a copy that updates itself instead.\r\n\
          \r\n\
-         Source and license (GPL-3.0-or-later): https://github.com/LoreanXavier/gravecord\r\n"
+         Source and license (GPL-3.0-or-later): https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust\r\n"
     )
 }
 
-/// `gravecord-portable.zip`: a `gravecord` folder holding `gravecord.exe`, `app/assets/**` and `README.txt`.
+/// `ddrt-portable.zip`: a `ddrt` folder holding `ddrt.exe`, `app/assets/**` and `README.txt`.
 fn portable_zip(app_exe: &Path, assets: &Path, version: &str) -> Result<Vec<u8>> {
     let mut entries = vec![crate::zip::Entry {
-        name: "gravecord/README.txt".into(),
+        name: "ddrt/README.txt".into(),
         data: portable_readme(version).into_bytes(),
     }];
     for entry in payload::collect(app_exe, assets)? {
         entries.push(crate::zip::Entry {
-            name: format!("gravecord/{}", entry.path),
+            name: format!("ddrt/{}", entry.path),
             data: entry.data,
         });
     }
@@ -909,7 +909,7 @@ mod tests {
         let stub = dc_release::authenticode::test_image(4096 + 3);
         let image = payload::append(&stub, &archive).unwrap();
         let signed = sign(&image, "0.3.1", "stable", &key, None).unwrap();
-        let setup = base.join("gravecord-setup.exe");
+        let setup = base.join("ddrt-setup.exe");
         std::fs::write(&setup, &signed).unwrap();
         let public = key.verifying_key().to_bytes();
         crate::legacy_v0_3_0::check(&setup, "0.3.1", &public).unwrap();
@@ -959,9 +959,9 @@ mod tests {
         let dist = base.join("small-dist");
         std::fs::create_dir_all(&history).unwrap();
         std::fs::create_dir_all(&dist).unwrap();
-        std::fs::write(history.join("gravecord-0.3.0.exe"), b"old exe").unwrap();
-        std::fs::write(history.join("gravecord-0.3.1.exe"), b"this one").unwrap();
-        std::fs::write(dist.join("gravecord-update-0.2.0.exe"), b"last time's").unwrap();
+        std::fs::write(history.join("ddrt-0.3.0.exe"), b"old exe").unwrap();
+        std::fs::write(history.join("ddrt-0.3.1.exe"), b"this one").unwrap();
+        std::fs::write(dist.join("ddrt-update-0.2.0.exe"), b"last time's").unwrap();
         let bases = bases(&history, "0.3.1").unwrap();
         let stub = dc_release::authenticode::test_image(4096);
         write_updates(&dist, &stub, &archive, "stable", &key, &bases).unwrap();
@@ -969,12 +969,12 @@ mod tests {
             .unwrap()
             .map(|file| file.unwrap().file_name())
             .collect();
-        assert_eq!(written, ["gravecord-update-0.3.0.exe"]);
-        let update = std::fs::read(dist.join("gravecord-update-0.3.0.exe")).unwrap();
+        assert_eq!(written, ["ddrt-update-0.3.0.exe"]);
+        let update = std::fs::read(dist.join("ddrt-update-0.3.0.exe")).unwrap();
         verify_through_signature(&update, "0.3.1", &key.verifying_key().to_bytes()).unwrap();
         let install = base.join("install");
         std::fs::create_dir_all(&install).unwrap();
-        std::fs::write(install.join("gravecord.exe"), b"old exe").unwrap();
+        std::fs::write(install.join("ddrt.exe"), b"old exe").unwrap();
         let carried = payload::read(&update).unwrap().unwrap();
         assert_eq!(carried.resolve(&install).unwrap(), archive);
         let _ = std::fs::remove_dir_all(&base);
@@ -994,14 +994,14 @@ mod tests {
         let data = portable_zip(&exe, &assets, "0.3.1").unwrap();
         let text = String::from_utf8_lossy(&data);
         for name in [
-            "gravecord/README.txt",
-            "gravecord/gravecord.exe",
-            "gravecord/app/assets/icons/a.svg",
+            "ddrt/README.txt",
+            "ddrt/ddrt.exe",
+            "ddrt/app/assets/icons/a.svg",
         ] {
             assert!(text.contains(name), "{name}");
         }
         let readme = portable_readme("0.3.1");
-        assert!(readme.contains("gravecord 0.3.1"));
+        assert!(readme.contains("DDRT 0.3.1"));
         assert!(readme.contains("does not update itself"));
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -1120,7 +1120,7 @@ mod tests {
         let base = scratch("ok");
         let dist = base.join("dist");
         std::fs::create_dir_all(dist.join("app/assets")).unwrap();
-        std::fs::write(dist.join("gravecord.exe"), "exe-old").unwrap();
+        std::fs::write(dist.join("ddrt.exe"), "exe-old").unwrap();
         std::fs::write(dist.join("app/assets/stale.svg"), "x").unwrap();
         let (exe, assets) = source(&base, "new");
         assert_eq!(
@@ -1128,7 +1128,7 @@ mod tests {
             Portable::Refreshed
         );
         assert_eq!(
-            std::fs::read(dist.join("gravecord.exe")).unwrap(),
+            std::fs::read(dist.join("ddrt.exe")).unwrap(),
             b"exe-new"
         );
         assert_eq!(
@@ -1145,22 +1145,22 @@ mod tests {
         let base = scratch("locked");
         let dist = base.join("dist");
         std::fs::create_dir_all(dist.join("app/assets/icons")).unwrap();
-        std::fs::write(dist.join("gravecord.exe"), "exe-old").unwrap();
+        std::fs::write(dist.join("ddrt.exe"), "exe-old").unwrap();
         std::fs::write(dist.join("app/assets/icons/a.svg"), "asset-old").unwrap();
         let (exe, assets) = source(&base, "new");
         // Held open without sharing: replacing it fails, the way a running exe does.
         let held = std::fs::OpenOptions::new()
             .read(true)
             .share_mode(0)
-            .open(dist.join("gravecord.exe"))
+            .open(dist.join("ddrt.exe"))
             .unwrap();
         let outcome = refresh_portable(&dist, &exe, &assets).unwrap();
         drop(held);
-        let next = dist.join("gravecord-next");
+        let next = dist.join("ddrt-next");
         assert_eq!(outcome, Portable::Beside(next.clone()));
         // The old folder is exactly as it was: old exe, old assets.
         assert_eq!(
-            std::fs::read(dist.join("gravecord.exe")).unwrap(),
+            std::fs::read(dist.join("ddrt.exe")).unwrap(),
             b"exe-old"
         );
         assert_eq!(
@@ -1169,14 +1169,14 @@ mod tests {
         );
         // The new folder is complete and consistent.
         assert_eq!(
-            std::fs::read(next.join("gravecord.exe")).unwrap(),
+            std::fs::read(next.join("ddrt.exe")).unwrap(),
             b"exe-new"
         );
         assert_eq!(
             std::fs::read(next.join("app/assets/icons/a.svg")).unwrap(),
             b"asset-new"
         );
-        assert!(!dist.join("gravecord.exe.tmp").exists());
+        assert!(!dist.join("ddrt.exe.tmp").exists());
         let _ = std::fs::remove_dir_all(&base);
     }
 }

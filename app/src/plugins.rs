@@ -214,23 +214,23 @@ fn cell() -> &'static RwLock<Arc<CachedPlugins>> {
         };
         #[allow(unused_mut)]
         let mut state = saved.map_or_else(State::default, |value| State::from_value(&value));
-        // Capture only: `GRAVECORD_PLUGINS_ALL_ON=1` starts with the master switch and every plugin on (their
+        // Capture only: `DDRT_PLUGINS_ALL_ON=1` starts with the master switch and every plugin on (their
         // settings as they are), for `cargo xtask perf` with the plugins on.
         #[cfg(feature = "capture")]
-        if std::env::var("GRAVECORD_PLUGINS_ALL_ON").is_ok_and(|value| value == "1") {
+        if std::env::var("DDRT_PLUGINS_ALL_ON").is_ok_and(|value| value == "1") {
             state.master = true;
-            // `GRAVECORD_PLUGINS_EXCEPT`: comma-separated plugins left off (a perf script that clicks the rail by
+            // `DDRT_PLUGINS_EXCEPT`: comma-separated plugins left off (a perf script that clicks the rail by
             // its position cannot run with ServerListIndicators' extra rail item).
-            let except = std::env::var("GRAVECORD_PLUGINS_EXCEPT").unwrap_or_default();
+            let except = std::env::var("DDRT_PLUGINS_EXCEPT").unwrap_or_default();
             for def in DEFS {
                 let skipped = except.split(',').any(|id| id.trim() == def.id);
                 state.set_enabled(def.id, !skipped);
             }
         }
-        // Capture only: `GRAVECORD_PLUGINS_ALL_OFF=1` starts with the master switch off, for `cargo xtask perf` with
+        // Capture only: `DDRT_PLUGINS_ALL_OFF=1` starts with the master switch off, for `cargo xtask perf` with
         // every plugin off.
         #[cfg(feature = "capture")]
-        if std::env::var("GRAVECORD_PLUGINS_ALL_OFF").is_ok_and(|value| value == "1") {
+        if std::env::var("DDRT_PLUGINS_ALL_OFF").is_ok_and(|value| value == "1") {
             state.master = false;
         }
         sync_globals(&state);
@@ -268,7 +268,7 @@ fn sync_globals(state: &State) {
     dc_intl::set_round_down(!bypassed() && state.is_on("DontRoundMyTimestamps"));
 }
 
-/// The reference mode of the plugins-off check (`cargo xtask plugins-off`): with `GRAVECORD_PLUGINS_BYPASS=1` a
+/// The reference mode of the plugins-off check (`cargo xtask plugins-off`): with `DDRT_PLUGINS_BYPASS=1` a
 /// capture build takes the pinned client's path at every hook site without reading the plugin state at all, so its
 /// frames show what the app draws with the plugin code skipped. Always false outside capture builds.
 pub(crate) fn bypassed() -> bool {
@@ -276,7 +276,7 @@ pub(crate) fn bypassed() -> bool {
     {
         static BYPASS: OnceLock<bool> = OnceLock::new();
         *BYPASS.get_or_init(|| {
-            std::env::var("GRAVECORD_PLUGINS_BYPASS").is_ok_and(|value| value == "1")
+            std::env::var("DDRT_PLUGINS_BYPASS").is_ok_and(|value| value == "1")
         })
     }
     #[cfg(not(feature = "capture"))]

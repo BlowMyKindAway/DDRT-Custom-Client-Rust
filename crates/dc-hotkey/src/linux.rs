@@ -28,8 +28,8 @@ use x11rb::{
 };
 use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
 
-/// The app id the portal knows gravecord by: the name of its desktop entry.
-pub const APP_ID: &str = "gravecord";
+/// The app id the portal knows DDRT by: the name of its desktop entry.
+pub const APP_ID: &str = "ddrt";
 
 const PORTAL: &str = "org.freedesktop.portal.Desktop";
 const PORTAL_PATH: &str = "/org/freedesktop/portal/desktop";
@@ -553,7 +553,7 @@ async fn session(
         .replace('.', "_");
     static TOKENS: AtomicU64 = AtomicU64::new(0);
     let token = format!(
-        "gravecord_{}_{}",
+        "ddrt_{}_{}",
         std::process::id(),
         TOKENS.fetch_add(1, Ordering::Relaxed)
     );

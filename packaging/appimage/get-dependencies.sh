@@ -80,7 +80,7 @@ _pacman -S --noconfirm --needed \
 echo "Installing debloated packages..."
 echo "---------------------------------------------------------------"
 # A stalled download fails and is retried instead of waiting forever (wget has no read timeout of its own here).
-printf 'timeout = 60\ntries = 5\n' > /etc/wgetrc.gravecord
-export WGETRC=/etc/wgetrc.gravecord
+printf 'timeout = 60\ntries = 5\n' > /etc/wgetrc.ddrt
+export WGETRC=/etc/wgetrc.ddrt
 # Last: a pacman -S after this would bring back the bloated packages.
 get-debloated-pkgs --add-common --prefer-nano

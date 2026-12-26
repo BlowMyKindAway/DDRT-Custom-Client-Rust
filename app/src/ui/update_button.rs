@@ -197,7 +197,7 @@ impl Root {
                 subtitle: Some(
                     div()
                         .child(SharedString::from(
-                            "Updating gravecord while in a voice channel will cause you to leave briefly. You're probably going to update anyway but, you know, just warning you.",
+                            "Updating DDRT while in a voice channel will cause you to leave briefly. You're probably going to update anyway but, you know, just warning you.",
                         ))
                         .into_any_element(),
                 ),

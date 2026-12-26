@@ -288,7 +288,7 @@ fn pick_files_guards_attach_files_and_preserves_valid_contexts() {
 fn pick_files_rechecks_permissions_on_completion_for_active_and_inactive_channels() {
     window_test(|app| {
         let temp = std::env::temp_dir().join(format!(
-            "gravecord-w73-recheck-{}.txt",
+            "ddrt-w73-recheck-{}.txt",
             std::process::id()
         ));
         std::fs::write(&temp, b"hello").unwrap();

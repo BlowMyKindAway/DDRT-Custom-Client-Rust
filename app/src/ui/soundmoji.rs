@@ -363,7 +363,7 @@ impl Root {
         }
         let (updates, id) = (self.updates.clone(), sound.id.clone());
         let spawned = std::thread::Builder::new()
-            .name("gravecord-soundmoji".into())
+            .name("ddrt-soundmoji".into())
             .spawn(move || {
                 let cached = decoded()
                     .lock()

@@ -393,9 +393,9 @@ impl Root {
     /// been echoed. No service calls or user settings in this replay.
     #[cfg(feature = "capture")]
     pub(crate) fn script_spotify_party(&mut self, mode: &str, cx: &mut Context<Self>) -> String {
-        if std::env::var("GRAVECORD_INERT").as_deref() != Ok("1")
-            || std::env::var("GRAVECORD_NO_SETTINGS_WRITE").as_deref() != Ok("1")
-            || !std::env::var("GRAVECORD_REPLAY").is_ok_and(|s| s.starts_with("http://127.0.0.1:"))
+        if std::env::var("DDRT_INERT").as_deref() != Ok("1")
+            || std::env::var("DDRT_NO_SETTINGS_WRITE").as_deref() != Ok("1")
+            || !std::env::var("DDRT_REPLAY").is_ok_and(|s| s.starts_with("http://127.0.0.1:"))
         {
             return "requires an inert local replay".into();
         }

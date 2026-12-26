@@ -1361,7 +1361,7 @@ pub(crate) mod tests {
     pub(crate) fn on_hidden_desktop<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
         static SEQ: AtomicU64 = AtomicU64::new(1);
         let id = SEQ.fetch_add(1, Ordering::Relaxed);
-        let name: Vec<u16> = format!("gravecord-gdi-test-{}-{id}\0", std::process::id())
+        let name: Vec<u16> = format!("ddrt-gdi-test-{}-{id}\0", std::process::id())
             .encode_utf16()
             .collect();
         // SAFETY: creates a private desktop that is never switched to.
@@ -1459,7 +1459,7 @@ pub(crate) mod tests {
         ) -> Self {
             static CLASS_SEQ: AtomicU64 = AtomicU64::new(1);
             let seq = CLASS_SEQ.fetch_add(1, Ordering::Relaxed);
-            let class: Vec<u16> = format!("GravecordSolidTest_{}_{seq}\0", std::process::id())
+            let class: Vec<u16> = format!("DdrtSolidTest_{}_{seq}\0", std::process::id())
                 .encode_utf16()
                 .collect();
             let wc = WNDCLASSW {
@@ -2118,7 +2118,7 @@ pub(crate) mod tests {
         // AFTER the creator closes its original `CreateDesktopW` handle.
         static SEQ: AtomicU64 = AtomicU64::new(1);
         let expected_name = format!(
-            "GravecordOwnedDesk_{}_{}",
+            "DdrtOwnedDesk_{}_{}",
             std::process::id(),
             SEQ.fetch_add(1, Ordering::Relaxed)
         );

@@ -91,7 +91,7 @@ pub fn record_panic(thread: &str, message: &str) {
     if WRITING.with(|writing| writing.get()) {
         return;
     }
-    tracing::error!(target: "gravecord::panic", thread, "panic: {}", without_ids(message));
+    tracing::error!(target: "ddrt::panic", thread, "panic: {}", without_ids(message));
 }
 
 impl Write for Writer {
@@ -111,7 +111,7 @@ impl Write for Writer {
             }
             if let Some(sink) = tester {
                 if sink.written + buffer.len() as u64 > TESTER_FILE_BYTES
-                    && let Some((file, _)) = new_file(&sink.folder, "gravecord")
+                    && let Some((file, _)) = new_file(&sink.folder, "ddrt")
                 {
                     sink.file = file;
                     sink.written = 0;
@@ -139,7 +139,7 @@ impl<'a> MakeWriter<'a> for Writer {
 
 /// Whether a debug log file takes an event of this target: the app and its own crates, not the HTTP stack's chatter.
 fn ours(target: &str) -> bool {
-    target.starts_with("gravecord") || target.starts_with("dc_") || target.starts_with("app")
+    target.starts_with("ddrt") || target.starts_with("dc_") || target.starts_with("app")
 }
 
 /// Passes what gpui and its platform crates log through the `log` crate into the log file: their warnings and errors
@@ -252,12 +252,12 @@ impl log::Log for PlatformLog {
         let message = without_ids(&text);
         match record.level() {
             log::Level::Error => {
-                tracing::error!(target: "gravecord::platform", "{target}: {message}")
+                tracing::error!(target: "ddrt::platform", "{target}: {message}")
             }
             log::Level::Warn => {
-                tracing::warn!(target: "gravecord::platform", "{target}: {message}")
+                tracing::warn!(target: "ddrt::platform", "{target}: {message}")
             }
-            _ => tracing::info!(target: "gravecord::platform", "{target}: {message}"),
+            _ => tracing::info!(target: "ddrt::platform", "{target}: {message}"),
         }
     }
 
@@ -364,7 +364,7 @@ fn new_file(folder: &Path, prefix: &str) -> Option<(File, PathBuf)> {
 
 /// Switches the debug log file on: a new file in `folder`, the older ones beyond [`KEEP_FILES`] removed.
 pub fn start_file(folder: &Path) -> Option<PathBuf> {
-    let (file, path) = new_file(folder, "gravecord-voice")?;
+    let (file, path) = new_file(folder, "ddrt-voice")?;
     let mut sinks = SINKS.lock().ok()?;
     sinks.debug = Some(file);
     DEBUG.store(true, Ordering::Release);
@@ -496,7 +496,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
         let path = start_file(&folder).expect("log file must open");
         let mut writer = Writer;
-        writer.write_all(b"INFO gravecord::platform: end-session test\n").unwrap();
+        writer.write_all(b"INFO ddrt::platform: end-session test\n").unwrap();
         PLATFORM_LOG.flush();
         stop_file();
         let written = std::fs::read_to_string(&path).unwrap();

@@ -63,8 +63,8 @@ const CLIPS_TITLES: &[&str] = &[
     "Storage Location",
 ];
 
-/// The Gravecord page and its nested Report a Bug page are drawn by hand, so their search terms live here.
-const GRAVECORD_TITLES: &[&str] = &[
+/// The DDRT page and its nested Report a Bug page are drawn by hand, so their search terms live here.
+const DDRT_TITLES: &[&str] = &[
     "DDRT",
     "Updates",
     "Check for Updates",
@@ -74,6 +74,9 @@ const GRAVECORD_TITLES: &[&str] = &[
     "Nightly",
     "New in this version",
     "All releases",
+    "Engine",
+    "Quick Actions",
+    "Community",
     "Memory in use",
     "Memory",
     "Report a Bug",
@@ -146,8 +149,8 @@ pub(super) fn page_matches(page: Page, label: &str, query: &str) -> bool {
     if page == Page::Clips {
         return matches_any(query, CLIPS_TITLES);
     }
-    if page == Page::Gravecord {
-        return matches_any(query, GRAVECORD_TITLES);
+    if page == Page::Ddrt {
+        return matches_any(query, DDRT_TITLES);
     }
     if page == Page::Plugins {
         return matches_any(query, PLUGINS_TITLES);
@@ -263,8 +266,8 @@ mod tests {
         ));
         assert!(page_matches(Page::Clips, "Clips", "without streaming"));
         assert!(!page_matches(
-            Page::Gravecord,
-            "Gravecord",
+            Page::Ddrt,
+            "DDRT",
             "record clips without streaming"
         ));
     }
@@ -273,21 +276,21 @@ mod tests {
     fn record_my_microphone_finds_clips_page() {
         assert!(page_matches(Page::Clips, "Clips", "record my microphone"));
         assert!(page_matches(Page::Clips, "Clips", "microphone"));
-        assert!(!page_matches(Page::Gravecord, "Gravecord", "record my microphone"));
+        assert!(!page_matches(Page::Ddrt, "DDRT", "record my microphone"));
     }
 
     #[test]
-    fn gravecord_and_plugins_search_finds_moved_pages() {
+    fn ddrt_and_plugins_search_finds_moved_pages() {
         for query in ["updates", "report a bug", "nightly", "logs", "memory"] {
             assert!(
-                page_matches(Page::Gravecord, "Gravecord", query),
-                "expected Gravecord to match {query:?}"
+                page_matches(Page::Ddrt, "DDRT", query),
+                "expected DDRT to match {query:?}"
             );
         }
         assert!(page_matches(Page::Plugins, "Plugins", "backup & restore"));
         assert!(!page_matches(
-            Page::Gravecord,
-            "Gravecord",
+            Page::Ddrt,
+            "DDRT",
             "backup & restore"
         ));
     }
