@@ -42,6 +42,9 @@ pub(super) fn banner_source_at(
             .or_else(|| body["user"]["banner"].as_str())
             .map(|hash| format!("https://cdn.discordapp.com/banners/{user}/{hash}.png?size={side}"))
     };
+    if let Some(url) = super::plugin_hooks::larp_cord::banner_override(user) {
+        return Some((format!("larpcord-banner:{url}"), url));
+    }
     // Not in the pinned client: USRBG's banner in its place (`plugin_hooks/usrbg.rs`).
     let url = super::plugin_hooks::usrbg_banner(user, own.is_some()).or(own)?;
     Some((format!("profile-banner:{url}"), url))
@@ -75,7 +78,9 @@ pub(super) fn live_banner_source(
         )
     };
     // Not in the pinned client: USRBG's banner replaces this one (`plugin_hooks/usrbg.rs`).
-    if super::plugin_hooks::usrbg_banner(user, true).is_some() {
+    if super::plugin_hooks::larp_cord::banner_override(user).is_some()
+        || super::plugin_hooks::usrbg_banner(user, true).is_some()
+    {
         return None;
     }
     super::avatar_play::is_animated(hash).then(|| {
@@ -153,6 +158,9 @@ impl Root {
         user: Id,
         guild: Option<Id>,
     ) -> Option<Arc<gpui::Image>> {
+        if let Some(url) = super::plugin_hooks::larp_cord::banner_override(user) {
+            return self.images.get(&format!("larpcord-banner:{url}")).cloned();
+        }
         let body = self.fetched.get(&format!("profile:{user}"))?;
         let side = banner_side(super::media_image::pixel_ratio());
         let (key, _) = banner_source_at(user, guild, body, side)?;

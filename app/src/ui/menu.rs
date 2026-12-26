@@ -78,6 +78,9 @@ fn message_row_label(label: &'static str, run: Action) -> &'static str {
             | Action::PluginAddAttachments
             | Action::PluginRemixImage
             | Action::PluginFileUpload
+            | Action::PluginSilentDelete
+            | Action::PluginSilentEdit
+            | Action::PluginInspectSnowflake
     ) {
         label
     } else {
@@ -251,6 +254,12 @@ pub(super) enum Action {
     PluginShowMessageEmbed,
     /// Not in the pinned client: AddAttachments (`plugin_hooks/add_attachments.rs`).
     PluginAddAttachments,
+    /// Not in the pinned client: SilentDelete (`plugin_hooks/silent_delete.rs`).
+    PluginSilentDelete,
+    /// Not in the pinned client: SilentEdit (`plugin_hooks/silent_edit.rs`).
+    PluginSilentEdit,
+    /// Not in the pinned client: OSINTToolkit (`plugin_hooks/osint_toolkit.rs`).
+    PluginInspectSnowflake,
     /// Not in the pinned client: RemixRevived (`plugin_hooks/remix_revived.rs`).
     PluginRemixImage,
     /// Not in the pinned client: FileUpload (`plugin_hooks/file_upload.rs`).
@@ -360,6 +369,12 @@ pub(super) struct SavedState {
     pub remix_image: bool,
     /// Not in the pinned client: FileUpload (`plugin_hooks/file_upload.rs`).
     pub file_upload_media: bool,
+    /// Not in the pinned client: SilentDelete (`plugin_hooks/silent_delete.rs`).
+    pub silent_delete: bool,
+    /// Not in the pinned client: SilentEdit (`plugin_hooks/silent_edit.rs`).
+    pub silent_edit: bool,
+    /// Not in the pinned client: OSINTToolkit (`plugin_hooks/osint_toolkit.rs`).
+    pub inspect_snowflake: bool,
     /// A voice message with its audio file: Save File joins the picture rows' group.
     pub voice_file: bool,
     /// The pointer was on a video: "Stats for Nerds" ends the picture rows' group.
@@ -1054,6 +1069,20 @@ pub(super) fn message_items_saved(own: bool, saved: SavedState) -> Vec<Item> {
             Action::Delete,
         ));
     }
+    if saved.silent_delete {
+        danger.push(Item::Danger(
+            "Silent Delete",
+            "menu_delete_message",
+            Action::PluginSilentDelete,
+        ));
+    }
+    if saved.silent_edit {
+        danger.push(Item::Danger(
+            "Silent Edit",
+            "menu_edit_message",
+            Action::PluginSilentEdit,
+        ));
+    }
     push_menu_group(&mut items, danger);
 
     // Module 761304 puts the picture rows (115184, in `tz`) and the link rows (777933, `tX`) in a group each, after
@@ -1168,16 +1197,25 @@ pub(super) fn message_items_saved(own: bool, saved: SavedState) -> Vec<Item> {
     push_menu_group(&mut items, pictures);
     push_menu_group(&mut items, saved_link_rows(saved));
 
-    if saved.developer {
-        push_menu_group(
-            &mut items,
-            vec![Item::Entry(
+    if saved.developer || saved.inspect_snowflake {
+        let mut dev_rows = Vec::new();
+        if saved.developer {
+            dev_rows.push(Item::Entry(
                 "Copy Message ID",
                 "menu_id",
                 Action::CopyId,
                 false,
-            )],
-        );
+            ));
+        }
+        if saved.inspect_snowflake {
+            dev_rows.push(Item::Entry(
+                "Inspect Snowflake",
+                "search",
+                Action::PluginInspectSnowflake,
+                false,
+            ));
+        }
+        push_menu_group(&mut items, dev_rows);
     }
     if saved.view_raw {
         push_menu_group(
@@ -1553,6 +1591,17 @@ impl Root {
                     }
                     _ => false,
                 },
+            silent_delete: own_message
+                && found.is_some_and(|known| !super::hover_bar::UNDELETABLE.contains(&known.kind))
+                && super::plugin_hooks::silent_delete::on(),
+            silent_edit: own_message
+                && found.is_some_and(|known| {
+                    super::hover_bar::USER_MESSAGE.contains(&known.kind)
+                        && known.extra.poll.is_none()
+                })
+                && self.send_state_of(message) != Some(super::send_state::SendState::Failed)
+                && super::plugin_hooks::silent_edit::on(),
+            inspect_snowflake: super::plugin_hooks::osint_toolkit::on(),
             voice_file: found
                 .is_some_and(|known| known.is_voice_message() && !known.attachments.is_empty()),
             video: matches!(&self.menu_extra.hit, Some(Hit::Video { .. })),
@@ -1752,6 +1801,15 @@ impl Root {
             Action::PluginCopyRaw => self.copy_raw_message(&found, guild, cx),
             Action::PluginAddAttachments => {
                 self.add_attachments_pick_for(found.channel_id, message, cx);
+            }
+            Action::PluginSilentDelete => {
+                self.execute_silent_delete(found.channel_id, message);
+            }
+            Action::PluginSilentEdit => {
+                self.start_silent_edit(message, &found.content, window, cx);
+            }
+            Action::PluginInspectSnowflake => {
+                self.osint_lookup_snowflake(&message.to_string(), None, cx);
             }
             Action::PluginRemixImage => {
                 if let Some(Hit::Media { url, .. }) = self.menu_extra.hit.clone() {

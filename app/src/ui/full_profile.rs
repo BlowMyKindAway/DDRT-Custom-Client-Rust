@@ -3356,7 +3356,13 @@ impl Root {
                     .and_then(|guild| self.stores.members.get(guild, id))
                     .and_then(|member| member.nick.as_deref())
                     .filter(|nick| !nick.is_empty())
-                    .map_or_else(|| user.display_name().to_owned(), str::to_owned)
+                    .map_or_else(
+                        || {
+                            super::plugin_hooks::larp_cord::display_name_override(id)
+                                .unwrap_or_else(|| user.display_name().to_owned())
+                        },
+                        str::to_owned,
+                    )
             });
         let activity_name = display_name.clone();
         // `p?.private` (module 927071): the notice of module 501193 under the names.
@@ -3370,8 +3376,8 @@ impl Root {
                         .is_none_or(|gid| gid == guild.to_string().as_str())
             })
         });
-        let pronouns = body
-            .and_then(|body| {
+        let pronouns = super::plugin_hooks::larp_cord::pronouns_override(id).or_else(|| {
+            body.and_then(|body| {
                 for_guild
                     .then(|| {
                         body["guild_member_profile"]["pronouns"]
@@ -3382,7 +3388,8 @@ impl Root {
                     .or_else(|| body["user_profile"]["pronouns"].as_str())
             })
             .filter(|pronouns| !pronouns.is_empty())
-            .map(str::to_owned);
+            .map(str::to_owned)
+        });
         let bio = body
             .and_then(|body| {
                 for_guild

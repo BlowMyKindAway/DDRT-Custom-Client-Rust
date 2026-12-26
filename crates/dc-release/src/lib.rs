@@ -144,7 +144,7 @@ pub fn append(body: &[u8], manifest: &[u8], signature: &[u8; SIGNATURE_LEN]) -> 
     Ok(out)
 }
 
-/// Deterministic Windows named kernel event names shared by the installer (`dc-setup`) and the app (`gravecord`)
+/// Deterministic Windows named kernel event names shared by the installer (`dc-setup`) and the app (`ddrt`)
 /// for `install_dir`: `(active, show)`. Holding `active` marks an update in progress (the OS releases it automatically
 /// if the installer terminates via End Task); signalling `show` brings the live updater window to the foreground.
 pub fn setup_event_names(install_dir: &std::path::Path) -> (String, String) {

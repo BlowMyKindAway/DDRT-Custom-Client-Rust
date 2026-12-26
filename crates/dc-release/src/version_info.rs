@@ -1,4 +1,4 @@
-//! The Windows version resource (`VERSIONINFO`) of `gravecord.exe` and `gravecord-setup.exe`: what Explorer's
+//! The Windows version resource (`VERSIONINFO`) of `ddrt.exe` and `ddrt-setup.exe`: what Explorer's
 //! Details tab, Task Manager and `(Get-Item x).VersionInfo` show. The build scripts of `app` and `dc-setup` include
 //! this file with `#[path]` (a build script cannot depend on the crate it builds for), write [`rc`]'s text into
 //! `OUT_DIR` and compile it with the rest of their resources.

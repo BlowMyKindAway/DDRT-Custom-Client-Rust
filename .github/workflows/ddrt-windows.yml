@@ -122,9 +122,20 @@ jobs:
         shell: pwsh
         env:
           RUSTFLAGS: -C target-feature=+crt-static
+          DDRT_RELEASE_SEED: ${{ secrets.DDRT_RELEASE_SEED }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          cargo run --locked -p xtask -- package --portable-zip --unsigned
+          git show-ref --verify --quiet refs/heads/main
+          if ($LASTEXITCODE -ne 0) { git branch main origin/main }
+          if (-not [string]::IsNullOrWhiteSpace($env:DDRT_RELEASE_SEED)) {
+            $keysDir = Join-Path $env:RUNNER_TEMP 'ddrt-keys'
+            New-Item -ItemType Directory -Force -Path $keysDir | Out-Null
+            [System.IO.File]::WriteAllText((Join-Path $keysDir 'ddrt-release-ed25519.seed'), $env:DDRT_RELEASE_SEED.Trim())
+            $env:DDRT_RELEASE_KEYS = $keysDir
+            cargo run --locked -p xtask -- package --portable-zip
+          } else {
+            cargo run --locked -p xtask -- package --portable-zip --unsigned
+          }
 
       - name: Collect packages
         shell: bash

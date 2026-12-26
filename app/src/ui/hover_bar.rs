@@ -481,6 +481,10 @@ pub(super) struct Caps {
     pub husk: bool,
     /// Not in the pinned client: AddAttachments (`plugin_hooks/add_attachments.rs`).
     pub add_attachments: bool,
+    /// Not in the pinned client: SilentDelete (`plugin_hooks/silent_delete.rs`).
+    pub silent_delete: bool,
+    /// Not in the pinned client: SilentEdit (`plugin_hooks/silent_edit.rs`).
+    pub silent_edit: bool,
 }
 
 /// One button of the bar, in its order.
@@ -530,6 +534,10 @@ pub(super) enum Button {
     Husk,
     /// Not in the pinned client: AddAttachments (`plugin_hooks/add_attachments.rs`).
     AddAttachments,
+    /// Not in the pinned client: SilentDelete (`plugin_hooks/silent_delete.rs`).
+    SilentDelete,
+    /// Not in the pinned client: SilentEdit (`plugin_hooks/silent_edit.rs`).
+    SilentEdit,
 }
 
 /// The buttons of `nA`, left to right. The expanded bar (Shift held) leads with the shortcuts and drops the quick
@@ -573,6 +581,12 @@ pub(super) fn buttons(caps: Caps) -> Vec<Button> {
     }
     if caps.add_attachments {
         out.push(Button::AddAttachments);
+    }
+    if caps.silent_edit {
+        out.push(Button::SilentEdit);
+    }
+    if caps.silent_delete {
+        out.push(Button::SilentDelete);
     }
     if caps.clear_history {
         out.push(Button::ClearHistory);
@@ -783,6 +797,13 @@ impl Root {
                 && !message.content.trim().is_empty(),
             husk: super::plugin_hooks::husk::on() && can_react,
             add_attachments: self.can_add_attachments_to(message),
+            silent_delete: own
+                && !UNDELETABLE.contains(&kind)
+                && super::plugin_hooks::silent_delete::on(),
+            silent_edit: own
+                && user_message
+                && message.extra.poll.is_none()
+                && super::plugin_hooks::silent_edit::on(),
         }
     }
 }
@@ -834,6 +855,8 @@ pub(super) fn label_icon(button: Button, caps: Caps) -> (&'static str, &'static 
         Button::UnitConverter => ("Convert Units", "system_refresh"),
         Button::Husk => ("Husk", "msg_react"),
         Button::AddAttachments => ("Add Attachments", "attach"),
+        Button::SilentDelete => ("Silent Delete", "msg_trash"),
+        Button::SilentEdit => ("Silent Edit", "msg_edit"),
     }
 }
 

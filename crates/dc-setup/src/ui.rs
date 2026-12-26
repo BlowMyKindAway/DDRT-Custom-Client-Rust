@@ -642,7 +642,7 @@ fn run_install(
     })
 }
 
-/// Asks a running gravecord at `exe` to close; if it will not, tells the user and lets them retry or give up.
+/// Asks a running DDRT at `exe` to close; if it will not, tells the user and lets them retry or give up.
 pub fn close_running(exe: &Path, owner: Option<HWND>) -> anyhow::Result<()> {
     while !winsys::ask_to_close(exe, std::time::Duration::from_secs(8)) {
         if !dialog::ask_retry(owner) {

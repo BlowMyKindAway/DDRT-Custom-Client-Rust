@@ -1,5 +1,5 @@
 //! The client's local key-value storage: what the official client keeps in `localStorage` through its `Storage`
-//! wrapper (`y.w` in module 889558, e.g. `MaskedLinkStore`). One JSON object at `%LOCALAPPDATA%\gravecord\storage.json`,
+//! wrapper (`y.w` in module 889558, e.g. `MaskedLinkStore`). One JSON object at `%LOCALAPPDATA%\ddrt\storage.json`,
 //! read once and written through on every change. Never holds tokens.
 //!
 //! Capture runs (`--capture`, or a build with the `capture` feature: the parity harness) keep theirs at
@@ -26,7 +26,7 @@ const IO_RETRY_DELAYS: [Duration; 5] = [
 /// in-session writes never overwrite an intact file on disk with an empty map.
 static LOAD_FAILED: AtomicBool = AtomicBool::new(false);
 
-/// The folder under `%LOCALAPPDATA%` that holds the storage file: `gravecord-<profile>` for a profile that
+/// The folder under `%LOCALAPPDATA%` that holds the storage file: `ddrt-<profile>` for a profile that
 /// `DDRT_PROFILE` names (`dc_auth::credentials::profile`), which also keeps its own login entry.
 fn folder(capture: bool, profile: Option<&str>) -> String {
     if capture {
@@ -89,13 +89,69 @@ pub fn home_dir() -> Option<PathBuf> {
     }
 }
 
-/// `%LOCALAPPDATA%\gravecord` (or `ddrt-capture`): where this run keeps its files. A test keeps its files in a
+/// `%LOCALAPPDATA%\ddrt` (or `ddrt-capture`): where this run keeps its files. A test keeps its files in a
 /// folder of its own under the system temp folder, so it never reads the install's caches or rotates its logs.
 pub fn data_dir() -> Option<PathBuf> {
     if cfg!(test) {
         return Some(std::env::temp_dir().join("ddrt-test"));
     }
     local_app_data().map(|dir| dir.join(folder(is_capture_run(), dc_auth::credentials::profile())))
+}
+
+const LEGACY_MIGRATED_MARKER: &str = ".migrated_from_gravecord";
+
+fn copy_missing_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name == LEGACY_MIGRATED_MARKER {
+            continue;
+        }
+        let from = entry.path();
+        let to = dst.join(&name);
+        let Ok(ft) = entry.file_type() else {
+            continue;
+        };
+        if ft.is_dir() {
+            copy_missing_tree(&from, &to)?;
+        } else if ft.is_file() && !to.exists() {
+            let _ = std::fs::copy(&from, &to);
+        }
+    }
+    Ok(())
+}
+
+fn migrate_legacy_data_dir_in(local_app_data: &Path, profile: Option<&str>) {
+    let legacy_name = match profile {
+        Some(p) => format!("gravecord-{p}"),
+        None => "gravecord".to_owned(),
+    };
+    let legacy_dir = local_app_data.join(legacy_name);
+    if !legacy_dir.is_dir() {
+        return;
+    }
+    let target_dir = local_app_data.join(folder(false, profile));
+    let marker = target_dir.join(LEGACY_MIGRATED_MARKER);
+    if marker.exists() {
+        return;
+    }
+    if let Err(error) = copy_missing_tree(&legacy_dir, &target_dir) {
+        tracing::warn!(%error, "could not migrate legacy gravecord data folder");
+        return;
+    }
+    let _ = std::fs::write(&marker, b"1");
+}
+
+/// Copies settings, themes, and local caches once from legacy `%LOCALAPPDATA%\gravecord` into `%LOCALAPPDATA%\ddrt`
+/// without overwriting any newer DDRT files.
+pub fn migrate_legacy_data_dir() {
+    if cfg!(test) || is_capture_run() {
+        return;
+    }
+    if let Some(dir) = local_app_data() {
+        migrate_legacy_data_dir_in(&dir, dc_auth::credentials::profile());
+    }
 }
 
 /// Where the start cache and the picture cache live: the data folder, or in a capture build the folder
@@ -595,5 +651,37 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn migrate_legacy_data_dir_copies_missing_files_without_overwriting_existing() {
+        let base = std::env::temp_dir().join(format!("ddrt-migrate-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let legacy = base.join("gravecord");
+        let target = base.join("ddrt");
+        std::fs::create_dir_all(legacy.join("themes")).unwrap();
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::write(legacy.join("storage.json"), r#"{"old":true}"#).unwrap();
+        std::fs::write(legacy.join("themes/legacy.theme.css"), "/* legacy */").unwrap();
+        std::fs::write(target.join("storage.json"), r#"{"new":true}"#).unwrap();
+
+        migrate_legacy_data_dir_in(&base, None);
+
+        assert_eq!(
+            std::fs::read_to_string(target.join("storage.json")).unwrap(),
+            r#"{"new":true}"#
+        );
+        assert_eq!(
+            std::fs::read_to_string(target.join("themes/legacy.theme.css")).unwrap(),
+            "/* legacy */"
+        );
+        assert!(target.join(LEGACY_MIGRATED_MARKER).is_file());
+
+        // Deleting a migrated file stays deleted on subsequent runs.
+        std::fs::remove_file(target.join("themes/legacy.theme.css")).unwrap();
+        migrate_legacy_data_dir_in(&base, None);
+        assert!(!target.join("themes/legacy.theme.css").exists());
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

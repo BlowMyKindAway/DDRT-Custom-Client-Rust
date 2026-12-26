@@ -5270,6 +5270,12 @@ impl Root {
                     return;
                 }
                 // Not in the pinned client: FriendInvites' answers (`plugin_hooks/plugin_commands.rs`).
+                if self.silent_delete_answered(&key, &body, cx) {
+                    return;
+                }
+                if self.osint_toolkit_answered(&key, &body, cx) {
+                    return;
+                }
                 if self.friend_invites_answered(&key, &body) {
                     return;
                 }
@@ -9874,6 +9880,7 @@ impl Root {
     /// Ends the inline message edit state and closes any suggestion list owned by it.
     pub(super) fn clear_editing(&mut self) {
         self.editing = None;
+        plugin_hooks::silent_edit::disarm();
         self.clear_edit_autocomplete();
     }
 
@@ -9934,11 +9941,28 @@ impl Root {
                         return;
                     }
                     if let Some(channel) = target {
-                        let _ = this.requests.send(Request::Edit {
-                            channel,
-                            message,
-                            content,
-                        });
+                        if plugin_hooks::silent_edit::should_intercept(message) {
+                            let reply = this
+                                .stores
+                                .messages
+                                .get(&channel)
+                                .and_then(|list| list.iter().find(|m| m.id == message))
+                                .and_then(|m| {
+                                    let ref_id = m
+                                        .reference_id
+                                        .or_else(|| m.referenced.as_ref().map(|r| r.id))?;
+                                    let guild =
+                                        m.reference_guild_id.or_else(|| this.guild_of_channel(channel));
+                                    Some((guild, ref_id, true))
+                                });
+                            this.execute_silent_edit(channel, message, content, reply, cx);
+                        } else {
+                            let _ = this.requests.send(Request::Edit {
+                                channel,
+                                message,
+                                content,
+                            });
+                        }
                     }
                     this.end_edit(window, cx);
                 }
@@ -11251,6 +11275,7 @@ impl Root {
             .children(self.message_logger_enhanced_button(cx))
             // Not in the pinned client: PasscodeLock's lock (`plugin_hooks/passcode_lock.rs`).
             .children(self.passcode_lock_button(cx))
+            .children(self.larp_cord_button(cx))
             .child({
                 let inbox_open = self.inbox.is_some();
                 let overdue = self.has_overdue_reminder();
@@ -14200,7 +14225,8 @@ impl Root {
                             .text_color(color("--text-strong"))
                             .child(name_styles::name(
                                 "panel-name".to_owned(),
-                                user.display_name().to_owned(),
+                                plugin_hooks::larp_cord::display_name_override(user.id)
+                                    .unwrap_or_else(|| user.display_name().to_owned()),
                                 self.name_styles(&user, None).as_ref(),
                                 if account_hovered
                                     || plugin_hooks::always_animate(
@@ -14249,7 +14275,10 @@ impl Root {
                                     } else {
                                         "--interactive-text-default"
                                     }))
-                                    .child(user.username.clone()),
+                                    .child(
+                                        plugin_hooks::larp_cord::username_override(user.id)
+                                            .unwrap_or_else(|| user.username.clone()),
+                                    ),
                             )
                             .child(
                                 div()
@@ -14316,12 +14345,17 @@ impl Root {
                             .child(
                                 self.with_tip(
                                     "mic",
-                                    Tip::text(
-                                        dc_intl::tr(if mic_muted {
-                                            dc_intl::tr("Unmute")
-                                        } else {
-                                            dc_intl::tr("Mute")
-                                        }),
+                                    Tip::body(
+                                        tooltip::Body::Text(
+                                            plugin_hooks::fake_mute_and_deafen::mic_tooltip(
+                                                dc_intl::tr(if mic_muted {
+                                                    "Unmute"
+                                                } else {
+                                                    "Mute"
+                                                }),
+                                            )
+                                            .into(),
+                                        ),
                                         Side::Top,
                                     ),
                                     toggle(
@@ -14366,12 +14400,17 @@ impl Root {
                             .child(
                                 self.with_tip(
                                     "deafen",
-                                    Tip::text(
-                                        dc_intl::tr(if self.self_deaf {
-                                            "Undeafen"
-                                        } else {
-                                            "Deafen"
-                                        }),
+                                    Tip::body(
+                                        tooltip::Body::Text(
+                                            plugin_hooks::fake_mute_and_deafen::deafen_tooltip(
+                                                dc_intl::tr(if self.self_deaf {
+                                                    "Undeafen"
+                                                } else {
+                                                    "Deafen"
+                                                }),
+                                            )
+                                            .into(),
+                                        ),
                                         Side::Top,
                                     ),
                                     toggle(
@@ -14534,12 +14573,17 @@ impl Root {
                                         )
                                         .child(self.with_tip(
                                             "mic",
-                                            Tip::text(
-                                                dc_intl::tr(if mic_muted {
-                                                    dc_intl::tr("Unmute")
-                                                } else {
-                                                    dc_intl::tr("Mute")
-                                                }),
+                                            Tip::body(
+                                                tooltip::Body::Text(
+                                                    plugin_hooks::fake_mute_and_deafen::mic_tooltip(
+                                                        dc_intl::tr(if mic_muted {
+                                                            "Unmute"
+                                                        } else {
+                                                            "Mute"
+                                                        }),
+                                                    )
+                                                    .into(),
+                                                ),
                                                 Side::Top,
                                             ),
                                             dock_toggle(
@@ -14584,12 +14628,17 @@ impl Root {
                                         )
                                         .child(self.with_tip(
                                             "deafen",
-                                            Tip::text(
-                                                dc_intl::tr(if self.self_deaf {
-                                                    "Undeafen"
-                                                } else {
-                                                    "Deafen"
-                                                }),
+                                            Tip::body(
+                                                tooltip::Body::Text(
+                                                    plugin_hooks::fake_mute_and_deafen::deafen_tooltip(
+                                                        dc_intl::tr(if self.self_deaf {
+                                                            "Undeafen"
+                                                        } else {
+                                                            "Deafen"
+                                                        }),
+                                                    )
+                                                    .into(),
+                                                ),
                                                 Side::Top,
                                             ),
                                             dock_toggle(
@@ -19849,6 +19898,20 @@ impl Root {
                         this.add_attachments_pick_for(ch, id, cx);
                     })))
                 }
+                Button::SilentDelete => {
+                    let ch = message.channel_id;
+                    bar.child(tipped(cx).on_click(cx.listener(move |this, _, _, _cx| {
+                        this.tip = None;
+                        this.execute_silent_delete(ch, id);
+                    })))
+                }
+                Button::SilentEdit => {
+                    let content = text.clone();
+                    bar.child(tipped(cx).on_click(cx.listener(move |this, _, window, cx| {
+                        this.tip = None;
+                        this.start_silent_edit(id, &content, window, cx);
+                    })))
+                }
                 Button::More => {
                     bar.child(tipped(cx).on_click(cx.listener(move |this, _, _, cx| {
                         let anchor = this.tip_anchors.borrow().get("toolbar-msg_more").copied();
@@ -21914,6 +21977,9 @@ fn image_format(key: &str, bytes: &[u8]) -> ImageFormat {
 }
 
 fn avatar_source(user: &User) -> (String, String) {
+    if let Some(url) = plugin_hooks::larp_cord::avatar_override(user.id) {
+        return (format!("larpcord-avatar:{url}"), url);
+    }
     // Not in the pinned client: UserPFP's avatar (`plugin_hooks/userpfp.rs`).
     if let Some(url) = plugin_hooks::userpfp_avatar(user, false) {
         return (format!("userpfp:{url}"), url);
@@ -21963,6 +22029,7 @@ impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         #[cfg(feature = "capture")]
         crate::perf::RENDERS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        plugin_hooks::larp_cord::sync_me(self.stores.current_user.as_ref().map(|u| u.id));
         if plugin_hooks::passcode_lock::locked() {
             return self.passcode_lock_screen(window, cx);
         }

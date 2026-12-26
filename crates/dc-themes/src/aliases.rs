@@ -73,7 +73,17 @@ const LEGACY_TO_MODERN: &[(&str, &[&str])] = &[
         "--text-normal",
         &["--text-default", "--text-normal"],
     ),
+    (
+        "--normal-text",
+        &["--text-default", "--text-normal"],
+    ),
+    (
+        "--text-primary",
+        &["--text-strong", "--text-default", "--text-normal"],
+    ),
     ("--text-muted", &["--text-muted"]),
+    ("--muted-text", &["--text-muted"]),
+    ("--text-secondary", &["--text-muted"]),
     ("--text-link", &["--text-link"]),
     (
         "--channels-default",

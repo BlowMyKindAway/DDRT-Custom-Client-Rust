@@ -82,7 +82,35 @@ impl ThemesConfig {
     }
 }
 
-/// One `.theme.css` or `.css` file discovered inside `%LOCALAPPDATA%\gravecord\themes`.
+pub const THEME_CAT_DARK: u8 = 1 << 0;
+pub const THEME_CAT_FROSTED: u8 = 1 << 1;
+pub const THEME_CAT_ANIME: u8 = 1 << 2;
+pub const THEME_CAT_MINIMAL: u8 = 1 << 3;
+pub const THEME_CAT_LIGHT: u8 = 1 << 4;
+
+/// Fast static palette & category preview for an installed `.theme.css` file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThemePreviewInfo {
+    pub categories: u8,
+    pub bg: u32,
+    pub surface: u32,
+    pub accent: u32,
+    pub has_wallpaper: bool,
+}
+
+impl Default for ThemePreviewInfo {
+    fn default() -> Self {
+        Self {
+            categories: THEME_CAT_DARK,
+            bg: 0x181a_20ff,
+            surface: 0x2225_2dff,
+            accent: 0x5865_f2ff,
+            has_wallpaper: false,
+        }
+    }
+}
+
+/// One `.theme.css` or `.css` file discovered inside `%LOCALAPPDATA%\ddrt\themes`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LocalTheme {
     pub filename: String,
@@ -91,6 +119,7 @@ pub struct LocalTheme {
     pub enabled: bool,
     /// Whether the file has settings or documented variables, which give its card a settings button.
     pub customisable: bool,
+    pub preview: ThemePreviewInfo,
     modified_ns: u128,
     file_size: u64,
 }
@@ -410,6 +439,60 @@ pub fn init() {
     ensure_loaded_locked(&mut rt);
 }
 
+fn bundled_themes_source_dir() -> Option<PathBuf> {
+    let beside = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("app/assets/themes")))
+        .filter(|path| path.is_dir());
+    beside.or_else(|| {
+        if !(cfg!(debug_assertions) || crate::storage::is_capture_run()) {
+            return None;
+        }
+        std::env::current_dir().ok().and_then(|cwd| {
+            cwd.ancestors()
+                .map(|dir| dir.join("app/assets/themes"))
+                .find(|path| path.is_dir())
+        })
+    })
+}
+
+fn copy_missing_bundled_themes_locked() -> usize {
+    let (Some(src_dir), Some(dst_dir)) = (bundled_themes_source_dir(), themes_dir()) else {
+        return 0;
+    };
+    let Ok(entries) = std::fs::read_dir(&src_dir) else {
+        return 0;
+    };
+    let mut copied = 0usize;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if !name.to_ascii_lowercase().ends_with(".css") {
+            continue;
+        }
+        let dst = dst_dir.join(name);
+        if !dst.exists() && std::fs::copy(&path, &dst).is_ok() {
+            copied += 1;
+        }
+    }
+    copied
+}
+
+pub fn restore_bundled_themes() -> usize {
+    let copied = copy_missing_bundled_themes_locked();
+    let mut rt = lock_rt();
+    ensure_loaded_locked(&mut rt);
+    rt.local_themes.clear();
+    rescan_local_locked(&mut rt);
+    bump_generation_locked(&mut rt);
+    copied
+}
+
 fn ensure_loaded_locked(rt: &mut ThemeRuntime) {
     if rt.loaded_from_storage {
         return;
@@ -420,8 +503,192 @@ fn ensure_loaded_locked(rt: &mut ThemeRuntime) {
     {
         rt.config = cfg;
     }
-    rescan_local_locked(rt);
+    if !cfg!(test)
+        && !crate::storage::is_capture_run()
+        && crate::storage::get("ddrt_bundled_themes_v1").is_none()
+    {
+        let _ = copy_missing_bundled_themes_locked();
+        crate::storage::set("ddrt_bundled_themes_v1", serde_json::json!(true));
+    }
+    rescan_local_locked(&mut rt);
     sync_flags_locked(rt);
+}
+
+fn prefix_utf8_safe(text: &str, max_bytes: usize) -> &str {
+    if text.len() <= max_bytes {
+        return text;
+    }
+    let mut end = max_bytes;
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
+
+fn opaque_swatch(packed: u32) -> u32 {
+    (packed & !0xff) | 0xff
+}
+
+fn extract_theme_preview(filename: &str, meta: &ThemeMeta, css: &str) -> ThemePreviewInfo {
+    let sample = prefix_utf8_safe(css, 16_384);
+    let lower = sample.to_ascii_lowercase();
+    let header_meta = format!(
+        "{} {} {}",
+        filename.to_ascii_lowercase(),
+        meta.name.to_ascii_lowercase(),
+        meta.description.to_ascii_lowercase()
+    );
+
+    let mut bg: Option<u32> = None;
+    let mut surface: Option<u32> = None;
+    let mut accent: Option<u32> = None;
+
+    for raw_line in sample.lines() {
+        let trimmed = raw_line.trim();
+        let Some(rest) = trimmed.strip_prefix("--") else {
+            continue;
+        };
+        let Some((name_part, val_part)) = rest.split_once(':') else {
+            continue;
+        };
+        let key = format!("--{}", name_part.trim().to_ascii_lowercase());
+        let val = val_part.split(';').next().unwrap_or("").trim();
+        if val.is_empty() || val.contains("var(") {
+            continue;
+        }
+        let parsed = dc_themes::color::parse_color(val).filter(|c| (*c & 0xff) > 0x20);
+        let Some(c) = parsed else {
+            continue;
+        };
+        if bg.is_none()
+            && matches!(
+                key.as_str(),
+                "--background-primary"
+                    | "--background-base-low"
+                    | "--bg-4"
+                    | "--bg-base-primary"
+                    | "--primary-color"
+                    | "--darkplus-bg"
+                    | "--background-shading"
+                    | "--window-colour"
+            )
+        {
+            bg = Some(opaque_swatch(c));
+        } else if surface.is_none()
+            && matches!(
+                key.as_str(),
+                "--background-secondary"
+                    | "--background-base-lower"
+                    | "--bg-3"
+                    | "--bg-2"
+                    | "--secondary-color"
+                    | "--channeltextarea-background"
+                    | "--background-floating"
+            )
+        {
+            surface = Some(opaque_swatch(c));
+        } else if accent.is_none()
+            && matches!(
+                key.as_str(),
+                "--accent"
+                    | "--accentcolor"
+                    | "--brand-experiment"
+                    | "--brand-500"
+                    | "--main-color"
+                    | "--hover-color"
+                    | "--blurple-replace"
+                    | "--highlight"
+                    | "--accent-1"
+                    | "--accent-2"
+            )
+        {
+            accent = Some(opaque_swatch(c));
+        }
+    }
+
+    let bg_off = lower.contains("--background-image: off")
+        || lower.contains("--background-image:off")
+        || lower.contains("--background-image: none")
+        || lower.contains("--background-image:none");
+    let has_wallpaper = !bg_off
+        && ((lower.contains("url(")
+            && (lower.contains("--background")
+                || lower.contains("--wallpaper")
+                || lower.contains("--app-bg")
+                || lower.contains("--user-background")
+                || lower.contains("--custom-background")
+                || lower.contains("body")
+                || lower.contains(".bg__")))
+            || lower.contains("data:image/"));
+
+    let mut is_light = header_meta.contains("light")
+        || header_meta.contains("latte")
+        || header_meta.contains("daylight")
+        || header_meta.contains("nier-light");
+    if let Some(bg_col) = bg
+        && relative_luminance(bg_col) > 0.45
+    {
+        is_light = true;
+    }
+
+    let is_frosted = has_wallpaper
+        || header_meta.contains("frost")
+        || header_meta.contains("glass")
+        || header_meta.contains("translucen")
+        || header_meta.contains("acrylic")
+        || header_meta.contains("mica")
+        || lower.contains("--backgroundblur")
+        || lower.contains("--background-image-blur")
+        || lower.contains("--window-colour");
+
+    let is_anime = ["anime", "akame", "bnha", "kemono", "kirito", "nier", "rem", "ggo", "miku", "virtual"]
+        .iter()
+        .any(|kw| header_meta.contains(kw));
+
+    let is_minimal = [
+        "minimal",
+        "quiet",
+        "compact",
+        "amoled",
+        "roundmoled",
+        "clean",
+        "simple",
+        "sleek",
+        "surcord",
+        "midnight",
+    ]
+    .iter()
+    .any(|kw| header_meta.contains(kw));
+
+    let mut categories = 0u8;
+    if is_light {
+        categories |= THEME_CAT_LIGHT;
+    } else {
+        categories |= THEME_CAT_DARK;
+    }
+    if is_frosted {
+        categories |= THEME_CAT_FROSTED;
+    }
+    if is_anime {
+        categories |= THEME_CAT_ANIME;
+    }
+    if is_minimal {
+        categories |= THEME_CAT_MINIMAL;
+    }
+
+    let default_bg = if is_light { 0xf2f3_f5ff } else { 0x1618_1dff };
+    let default_surface = if is_light { 0xe3e5_e8ff } else { 0x2225_2dff };
+    let resolved_bg = bg.unwrap_or(default_bg);
+    let resolved_surface = surface.unwrap_or(default_surface);
+    let resolved_accent = accent.unwrap_or(0x5865_f2ff);
+
+    ThemePreviewInfo {
+        categories,
+        bg: resolved_bg,
+        surface: resolved_surface,
+        accent: resolved_accent,
+        has_wallpaper,
+    }
 }
 
 fn persist_locked(rt: &ThemeRuntime) {
@@ -525,6 +792,7 @@ pub fn toggle_local_theme(filename: &str, enable: bool) {
         if !rt.config.enabled_files.iter().any(|f| f == filename) {
             rt.config.enabled_files.push(filename.to_owned());
         }
+        rt.failed_urls.clear();
     } else {
         rt.config.enabled_files.retain(|f| f != filename);
     }
@@ -814,6 +1082,7 @@ pub fn reload_all_local() {
     let mut rt = lock_rt();
     ensure_loaded_locked(&mut rt);
     rt.local_themes.clear();
+    rt.failed_urls.clear();
     rescan_local_locked(&mut rt);
     bump_generation_locked(&mut rt);
 }
@@ -875,12 +1144,14 @@ fn rescan_local_locked(rt: &mut ThemeRuntime) {
             let customisable = css
                 .as_deref()
                 .is_some_and(|css| !dc_themes::settings::read_customisation(css).is_empty());
+            let preview = extract_theme_preview(name, &meta, css.as_deref().unwrap_or(""));
             list.push(LocalTheme {
                 filename: name.to_owned(),
                 path,
                 meta,
                 enabled,
                 customisable,
+                preview,
                 modified_ns,
                 file_size,
             });
@@ -1060,6 +1331,356 @@ fn collect_with_imports(
     out_sources.push(css);
 }
 
+fn expand_vars_simple(raw: &str, vars: &HashMap<String, String>, depth: usize) -> String {
+    if depth >= 8 || !raw.contains("var(") {
+        return raw.to_owned();
+    }
+    let mut out = String::with_capacity(raw.len());
+    let mut rest = raw;
+    while let Some(idx) = rest.find("var(") {
+        out.push_str(&rest[..idx]);
+        let after = &rest[idx + 4..];
+        let mut paren = 1i32;
+        let mut close_at = None;
+        for (pos, ch) in after.char_indices() {
+            match ch {
+                '(' => paren += 1,
+                ')' => {
+                    paren -= 1;
+                    if paren == 0 {
+                        close_at = Some(pos);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let Some(end) = close_at else {
+            out.push_str("var(");
+            out.push_str(after);
+            return out;
+        };
+        let inside = after[..end].trim();
+        let (name, fallback) = match inside.split_once(',') {
+            Some((n, fb)) => (n.trim(), Some(fb.trim())),
+            None => (inside, None),
+        };
+        let replacement = vars
+            .get(name)
+            .map(|v| expand_vars_simple(v, vars, depth + 1))
+            .filter(|v| !v.trim().is_empty())
+            .or_else(|| fallback.map(|fb| expand_vars_simple(fb, vars, depth + 1)))
+            .unwrap_or_default();
+        out.push_str(&replacement);
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+fn scan_retired_selector_wallpaper(sources: &[String]) -> Option<String> {
+    const RETIRED_TARGETS: [&str; 4] = [".app__160d8", ".bg__960e4", ".appmount__51fd7", ".container-2cd8mz"];
+    for css in sources.iter().rev() {
+        let lower = css.to_ascii_lowercase();
+        for target in RETIRED_TARGETS {
+            let mut from = 0;
+            while let Some(hit) = lower[from..].find(target).map(|i| from + i) {
+                if let Some(open) = css[hit..].find('{').map(|i| hit + i)
+                    && let Some(close) = css[open + 1..].find('}').map(|i| open + 1 + i)
+                {
+                    let block = &css[open + 1..close];
+                    for decl in block.split(';') {
+                        if let Some((prop, val)) = decl.split_once(':')
+                            && matches!(prop.trim().to_ascii_lowercase().as_str(), "background" | "background-image")
+                            && let Some(url) = dc_themes::extract_css_url(val)
+                            && is_theme_asset_url(&url)
+                        {
+                            return Some(url);
+                        }
+                    }
+                }
+                from = hit + target.len();
+            }
+        }
+    }
+    None
+}
+
+fn parse_rgb_triplet_with_alpha(rgb_str: &str, alpha_str: &str) -> Option<u32> {
+    let parts: Vec<&str> = rgb_str.split(',').collect();
+    if parts.len() != 3 {
+        return None;
+    }
+    let r = parts[0].trim().parse::<f32>().ok()?.clamp(0.0, 255.0).round() as u32;
+    let g = parts[1].trim().parse::<f32>().ok()?.clamp(0.0, 255.0).round() as u32;
+    let b = parts[2].trim().parse::<f32>().ok()?.clamp(0.0, 255.0).round() as u32;
+    let a_val = alpha_str.trim().trim_end_matches('%').parse::<f32>().ok()?;
+    let alpha = if alpha_str.contains('%') { a_val / 100.0 } else { a_val }.clamp(0.0, 0.95);
+    Some((r << 24) | (g << 16) | (b << 8) | (alpha * 255.0).round() as u32)
+}
+
+fn relative_luminance(packed: u32) -> f32 {
+    let to_lin = |c: u32| {
+        let srgb = (c & 0xff) as f32 / 255.0;
+        if srgb <= 0.03928 {
+            srgb / 12.92
+        } else {
+            ((srgb + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * to_lin(packed >> 24) + 0.7152 * to_lin(packed >> 16) + 0.0722 * to_lin(packed >> 8)
+}
+
+fn contrast_ratio(a: u32, b: u32) -> f32 {
+    let la = relative_luminance(a);
+    let lb = relative_luminance(b);
+    let (hi, lo) = if la >= lb { (la, lb) } else { (lb, la) };
+    (hi + 0.05) / (lo + 0.05)
+}
+
+fn blend_rgba(fg: u32, bg: u32) -> u32 {
+    let fa = (fg & 0xff) as f32 / 255.0;
+    let ba = (bg & 0xff) as f32 / 255.0;
+    let out_a = fa + ba * (1.0 - fa);
+    if out_a <= 0.001 {
+        return 0;
+    }
+    let ch = |shift: u32| {
+        let fc = ((fg >> shift) & 0xff) as f32;
+        let bc = ((bg >> shift) & 0xff) as f32;
+        ((fc * fa + bc * ba * (1.0 - fa)) / out_a)
+            .round()
+            .clamp(0.0, 255.0) as u32
+    };
+    (ch(24) << 24) | (ch(16) << 16) | (ch(8) << 8) | (out_a * 255.0).round().clamp(0.0, 255.0) as u32
+}
+
+fn raise_alpha_toward(current: u32, fallback: u32, min_alpha: u8) -> u32 {
+    let cur_a = (current & 0xff) as u8;
+    if cur_a >= min_alpha {
+        return current;
+    }
+    // Preserve hue if theme supplied a tinted translucent surface, otherwise lean on base theme.
+    let tinted = if cur_a > 0 {
+        blend_rgba(current, (fallback & !0xff) | u32::from(min_alpha))
+    } else {
+        fallback
+    };
+    (tinted & !0xff) | u32::from(min_alpha)
+}
+
+/// Fills missing wallpapers/blurs/shading from real-world theme vars & retired Discord selectors,
+/// and enforces frosted glass & text legibility floors over wallpapers.
+fn enhance_resolved_theme(resolved: &mut ResolvedTheme, sources: &[String], base_theme: Theme) {
+    if !resolved.background.is_active() {
+        let explicitly_off = resolved
+            .vars
+            .get("--background-image")
+            .is_some_and(|v| {
+                matches!(
+                    v.trim().to_ascii_lowercase().as_str(),
+                    "off" | "none" | "false" | "0"
+                )
+            });
+        if !explicitly_off {
+            const VARS: [&str; 10] = [
+                "--background-image",
+                "--background-image-url",
+                "--app-bg",
+                "--wallpaper",
+                "--background",
+                "--background_v",
+                "--bg-image",
+                "--backdrop-image",
+                "--user-background",
+                "--custom-background",
+            ];
+            for key in VARS {
+                if let Some(raw) = resolved.vars.get(key) {
+                    let expanded = expand_vars_simple(raw, &resolved.vars, 0);
+                    if let Some(url) = dc_themes::extract_css_url(&expanded)
+                        && is_theme_asset_url(&url)
+                    {
+                        resolved.background.image_url = Some(url);
+                        break;
+                    }
+                    if let Some(grad) = dc_themes::parse_linear_gradient(&expanded) {
+                        resolved.background.gradient = Some(grad);
+                        break;
+                    }
+                }
+            }
+            if !resolved.background.is_active()
+                && let Some(url) = scan_retired_selector_wallpaper(sources)
+            {
+                resolved.background.image_url = Some(url);
+            }
+        }
+    }
+
+    if !resolved.background.is_active() {
+        return;
+    }
+
+    if resolved.background.blur_px <= 0.0 {
+        for key in [
+            "--background-image-blur",
+            "--backgroundblur",
+            "--window-blur",
+            "--app-blur",
+            "--backdropblur",
+        ] {
+            if let Some(val) = resolved.vars.get(key) {
+                let cleaned = expand_vars_simple(val, &resolved.vars, 0);
+                let num = cleaned
+                    .trim()
+                    .trim_end_matches("px")
+                    .trim()
+                    .parse::<f32>()
+                    .ok()
+                    .filter(|n| n.is_finite() && *n > 0.0);
+                if let Some(px) = num {
+                    resolved.background.blur_px = px.clamp(0.0, 40.0);
+                    break;
+                }
+            }
+        }
+    }
+
+    if resolved.background.shading.is_none() {
+        for key in [
+            "--window-colour",
+            "--main-content-color",
+            "--background-overlay",
+            "--backdrop-overlay",
+            "--background-shading",
+        ] {
+            if let Some(raw) = resolved.vars.get(key) {
+                let expanded = expand_vars_simple(raw, &resolved.vars, 0);
+                if let Some(c) = dc_themes::color::parse_color(&expanded) {
+                    resolved.background.shading = Some(c);
+                    break;
+                }
+            }
+        }
+        if resolved.background.shading.is_none()
+            && let (Some(rgb), Some(alpha)) = (
+                resolved.vars.get("--transparencycolor"),
+                resolved.vars.get("--transparencyalpha"),
+            )
+            && let Some(c) = parse_rgb_triplet_with_alpha(rgb, alpha)
+        {
+            resolved.background.shading = Some(c);
+        }
+        if resolved.background.shading.is_none()
+            && let Some(bright) = resolved.vars.get("--middle-brightness")
+            && let Ok(v) = bright.trim().parse::<f32>()
+            && v.is_finite()
+        {
+            let a = (v.clamp(0.2, 0.9) * 255.0).round() as u32;
+            resolved.background.shading = Some(a);
+        }
+    }
+
+    let chat_surface_a = resolved
+        .surfaces
+        .chat_content_bg
+        .or_else(|| resolved.tokens.get("--chat-background-default").copied())
+        .or_else(|| resolved.tokens.get("--background-base-low").copied())
+        .map_or(0, |c| (c & 0xff) as u8);
+
+    // Ensure wallpaper themes without a thick chat card have a readable backdrop scrim.
+    if chat_surface_a < 0xc0 {
+        let is_light = base_theme == Theme::Light;
+        let min_scrim = if is_light { 0xf8f9_fb7au32 } else { 0x0b0d_1288u32 };
+        let min_scrim_a = (min_scrim & 0xff) as u8;
+        match resolved.background.shading {
+            None => resolved.background.shading = Some(min_scrim),
+            Some(c) if (c & 0xff) as u8 <= min_scrim_a => {
+                resolved.background.shading = Some(raise_alpha_toward(c, min_scrim, min_scrim_a));
+            }
+            _ => {}
+        }
+    }
+
+    // Keep transparent/frosted chat, channel sidebar, and floating surfaces readable.
+    let min_chat_a: u8 = if base_theme == Theme::Light { 0xa6 } else { 0x8c };
+    for (key, min_a) in [
+        ("--chat-background-default", min_chat_a),
+        ("--chat-background", min_chat_a),
+        ("--background-base-low", min_chat_a),
+        ("--background-base-lower", min_chat_a.saturating_add(14)),
+        ("--channel-background-default", min_chat_a.saturating_add(14)),
+        ("--background-surface-high", 0xd8),
+        ("--background-surface-higher", 0xe0),
+        ("--background-surface-highest", 0xe8),
+    ] {
+        if let Some(current) = resolved.tokens.get(key).copied() {
+            let fallback = base_theme.get(key).unwrap_or(if base_theme == Theme::Light {
+                0xffff_ffff
+            } else {
+                0x1a1b_1eff
+            });
+            let raised = raise_alpha_toward(current, fallback, min_a);
+            if raised != current {
+                resolved.tokens.insert(key.to_owned(), raised);
+            }
+        }
+    }
+    let base_chat = base_theme.color("--chat-background-default");
+    if let Some(bg) = resolved.surfaces.chat_content_bg {
+        resolved.surfaces.chat_content_bg = Some(raise_alpha_toward(bg, base_chat, min_chat_a));
+    }
+    if let Some(bg) = resolved.surfaces.chat_bg {
+        resolved.surfaces.chat_bg = Some(raise_alpha_toward(bg, base_chat, min_chat_a));
+    }
+    if let Some(bg) = resolved.surfaces.members_bg {
+        let base_members = base_theme.color("--background-base-lower");
+        resolved.surfaces.members_bg =
+            Some(raise_alpha_toward(bg, base_members, min_chat_a.saturating_add(14)));
+    }
+
+    // Check text legibility against the effective composited chat background.
+    let scrim = resolved.background.shading.unwrap_or(if base_theme == Theme::Light {
+        0xf2f3_f57au32
+    } else {
+        0x1012_1688u32
+    });
+    let backdrop_est = blend_rgba(
+        scrim,
+        if base_theme == Theme::Light { 0xe6e8_ecff } else { 0x1e21_28ff },
+    );
+    let chat_panel = resolved
+        .surfaces
+        .chat_content_bg
+        .or_else(|| resolved.tokens.get("--chat-background-default").copied())
+        .or_else(|| resolved.tokens.get("--background-base-low").copied())
+        .unwrap_or_else(|| {
+            let mut c = base_chat;
+            c = (c & !0xff) | u32::from(min_chat_a);
+            c
+        });
+    let eff_bg = blend_rgba(chat_panel, backdrop_est);
+    let bg_is_light = relative_luminance(eff_bg) > 0.45;
+    let safe_primary = if bg_is_light { 0x1a1c_20ff } else { 0xf2f3_f5ff };
+    let safe_muted = if bg_is_light { 0x4e50_58ff } else { 0xb5ba_c1ff };
+
+    for key in ["--text-default", "--text-normal", "--text-strong"] {
+        if let Some(&fg) = resolved.tokens.get(key)
+            && contrast_ratio(fg, eff_bg) < 4.2
+        {
+            resolved.tokens.insert(key.to_owned(), safe_primary);
+        }
+    }
+    for key in ["--text-muted", "--channels-default", "--interactive-text-default"] {
+        if let Some(&fg) = resolved.tokens.get(key)
+            && contrast_ratio(fg, eff_bg) < 2.8
+        {
+            resolved.tokens.insert(key.to_owned(), safe_muted);
+        }
+    }
+}
+
 fn ensure_compiled_locked(rt: &mut ThemeRuntime, base_theme: Theme) -> Arc<ResolvedTheme> {
     ensure_loaded_locked(rt);
     if rt.fetched_since_compile {
@@ -1142,7 +1763,9 @@ fn ensure_compiled_locked(rt: &mut ThemeRuntime, base_theme: Theme) -> Arc<Resol
     }
 
     let refs: Vec<&str> = sources.iter().map(String::as_str).collect();
-    let resolved = Arc::new(compile_stylesheets(&refs, base_theme));
+    let mut compiled = compile_stylesheets(&refs, base_theme);
+    enhance_resolved_theme(&mut compiled, &sources, base_theme);
+    let resolved = Arc::new(compiled);
 
     // Queue missing `@font-face` files (Phase 4) and wallpaper images (Phase 5)
     let mut font_paths = Vec::with_capacity(resolved.font_faces.len());
@@ -1983,7 +2606,30 @@ fn home_image(bytes: &[u8], contain: bool) -> Option<Arc<RenderImage>> {
 }
 
 fn build_wallpaper_render_image(bytes: &[u8], blur_px: f32) -> Option<Arc<RenderImage>> {
-    let img = image::load_from_memory(bytes).ok()?;
+    let img = if let Ok(img) = image::load_from_memory(bytes) {
+        img
+    } else {
+        let head = bytes.get(..256).unwrap_or(bytes);
+        let head_str = String::from_utf8_lossy(head).to_ascii_lowercase();
+        if !head_str.contains("<svg") {
+            return None;
+        }
+        let tree = resvg::usvg::Tree::from_data(bytes, &resvg::usvg::Options::default()).ok()?;
+        let sz = tree.size();
+        let w = sz.width().max(1.0);
+        let h = sz.height().max(1.0);
+        let scale = (1920.0 / w).min(1080.0 / h).min(2.0);
+        let pw = (w * scale).round().clamp(16.0, 1920.0) as u32;
+        let ph = (h * scale).round().clamp(16.0, 1080.0) as u32;
+        let mut pixmap = resvg::tiny_skia::Pixmap::new(pw, ph)?;
+        resvg::render(
+            &tree,
+            resvg::tiny_skia::Transform::from_scale(pw as f32 / w, ph as f32 / h),
+            &mut pixmap.as_mut(),
+        );
+        let buf = image::RgbaImage::from_raw(pw, ph, pixmap.take())?;
+        image::DynamicImage::ImageRgba8(buf)
+    };
     // Keep GPU/RAM footprint lean: cap wallpaper to 1920x1080
     let img = if img.width() > 1920 || img.height() > 1080 {
         img.resize(1920, 1080, image::imageops::FilterType::Triangle)
@@ -3289,5 +3935,75 @@ mod tests {
         assert!(!has_font_faces_for(Theme::Darker, "FetchedBad"));
 
         let _ = std::fs::remove_file(&woff_path);
+    }
+
+    #[test]
+    fn enhances_retired_and_var_wallpapers_with_readable_scrim_and_contrast() {
+        let legacy_frosted = r#"
+:root {
+    --background-image: url('https://example.org/bg.jpg');
+    --background-image-blur: 6px;
+    --middle-brightness: 0.3;
+    --background-base-low: transparent;
+    --text-default: #111111;
+}
+#app-mount .bg__960e4 { background: var(--background-image); }
+"#;
+        let _guard = TestQuickCssGuard::install(legacy_frosted);
+        let mut rt = lock_rt();
+        let resolved = ensure_compiled_locked(&mut rt, Theme::Darker);
+        assert_eq!(
+            resolved.background.image_url.as_deref(),
+            Some("https://example.org/bg.jpg")
+        );
+        assert!((resolved.background.blur_px - 6.0).abs() < 1e-4);
+        assert!(resolved.background.shading.is_some_and(|s| (s & 0xff) >= 0x80));
+        assert!(resolved.tokens["--background-base-low"] & 0xff >= 0x8c);
+        assert!(contrast_ratio(resolved.tokens["--text-default"], 0x1517_1cff) >= 4.2);
+    }
+
+    #[test]
+    fn respects_midnight_wallpaper_off_switch_when_enhancing() {
+        let css = r#"
+body {
+    --background-image: off;
+    --background-image-url: url('https://example.org/unused.jpg');
+}
+"#;
+        let _guard = TestQuickCssGuard::install(css);
+        let mut rt = lock_rt();
+        let resolved = ensure_compiled_locked(&mut rt, Theme::Darker);
+        assert!(!resolved.background.is_active());
+    }
+
+    #[test]
+    fn extract_theme_preview_classifies_categories_and_swatches() {
+        let anime_frosted = r#"/**
+ * @name New Akame Ga Kill
+ * @description Anime frosted theme
+ */
+:root {
+    --background-shading: #111318;
+    --background-secondary: #1d2028;
+    --main-color: #e63946;
+    --background-image: url('https://example.org/akame.png');
+}
+"#;
+        let meta = dc_themes::parse_meta(anime_frosted, "NewAkameGaKill");
+        let p = extract_theme_preview("NewAkameGaKill.theme.css", &meta, anime_frosted);
+        assert!(p.has_wallpaper);
+        assert_ne!(p.categories & THEME_CAT_ANIME, 0);
+        assert_ne!(p.categories & THEME_CAT_FROSTED, 0);
+        assert_ne!(p.categories & THEME_CAT_DARK, 0);
+        assert_eq!(p.bg, 0x1113_18ff);
+        assert_eq!(p.surface, 0x1d20_28ff);
+        assert_eq!(p.accent, 0xe639_46ff);
+
+        let light_minimal = ":root { --background-primary: #f8f9fb; }\n";
+        let lmeta = dc_themes::parse_meta(light_minimal, "MinimalLight");
+        let lp = extract_theme_preview("MinimalLight.theme.css", &lmeta, light_minimal);
+        assert!(!lp.has_wallpaper);
+        assert_ne!(lp.categories & THEME_CAT_LIGHT, 0);
+        assert_ne!(lp.categories & THEME_CAT_MINIMAL, 0);
     }
 }

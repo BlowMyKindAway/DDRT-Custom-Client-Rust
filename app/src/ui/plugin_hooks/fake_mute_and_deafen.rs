@@ -25,15 +25,40 @@ pub(in crate::ui) fn auto_mute_on_deafen() -> bool {
 }
 
 pub(in crate::ui) fn is_fake_muted() -> bool {
-    FAKE_MUTE.get() || (auto_mute_on_deafen() && FAKE_DEAF.get())
+    on() && (FAKE_MUTE.get() || (auto_mute_on_deafen() && FAKE_DEAF.get()))
 }
 
 pub(in crate::ui) fn is_fake_deafened() -> bool {
-    FAKE_DEAF.get()
+    on() && FAKE_DEAF.get()
 }
 
 pub(in crate::ui) fn is_fake_video() -> bool {
-    FAKE_VIDEO.get()
+    on() && FAKE_VIDEO.get()
+}
+
+pub(in crate::ui) fn toggle_auto_mute() -> bool {
+    let next = !auto_mute_on_deafen();
+    crate::plugins::update(|state| {
+        state.set_value(ID, "autoMute", &serde_json::Value::Bool(next));
+    });
+    crate::plugins::note("FakeMuteAndDeafen.toggle_auto_mute");
+    next
+}
+
+pub(in crate::ui) fn mic_tooltip(base: &str) -> String {
+    if is_fake_muted() {
+        format!("{base} (Fake Mute ON)")
+    } else {
+        base.to_owned()
+    }
+}
+
+pub(in crate::ui) fn deafen_tooltip(base: &str) -> String {
+    if is_fake_deafened() {
+        format!("{base} (Fake Deafen ON)")
+    } else {
+        base.to_owned()
+    }
 }
 
 /// Applies fake voice state flags only to the outbound gateway VoiceState payload.
@@ -74,7 +99,7 @@ pub(in crate::ui) fn toggle_fake_video() -> bool {
 }
 
 impl Root {
-    fn resend_fake_voice_state(&self) {
+    pub(in crate::ui) fn resend_fake_voice_state(&self) {
         if let Some(call) = &self.call {
             self.send_voice_state(call.guild, Some(call.channel));
         }

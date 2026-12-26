@@ -938,6 +938,7 @@ pub(super) fn premium_type_override() -> Option<u64> {
         return None;
     }
     crate::plugins::with(premium_type_override_in)
+        .or_else(|| larp_cord::fake_nitro_active().then_some(2))
 }
 
 pub(in crate::ui) fn premium_type_override_in(state: &State) -> Option<u64> {

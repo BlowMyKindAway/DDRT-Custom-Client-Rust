@@ -1,14 +1,14 @@
 //! The official host's update splash (bootstrap `splash/index.html` and `index.css`, its markup and words from
 //! `splashScreenPreload.js`, the window from `splashScreen.initSplash`): a 300 x 350 frameless window, centred, not
 //! resizable, shown without taking focus (`showInactive`) and not at all when started minimized. The whole window
-//! drags it (`-webkit-app-region: drag`). gravecord shows it while an update found at launch downloads and installs
+//! drags it (`-webkit-app-region: drag`). DDRT shows it while an update found at launch downloads and installs
 //! (`updater::launch`); when the main window opens instead, the splash closes 100 ms after it, as `pageReady` does.
 //!
 //! Once a setup is started (one just downloaded, or one an earlier session staged: "Installing updates…") the splash
 //! stays until the setup closes it (`winsys::ask_to_close` posts `WM_CLOSE` to the app's windows once the setup has
 //! checked itself), at most [`HOLD_FOR_SETUP`]; the copy itself happens after the app has quit, with nothing on screen.
 //!
-//! Not as the official one: the picture is the gravecord mark, which fills up with the download while its eyes follow
+//! Not as the official one: the picture is the DDRT mark, which fills up with the download while its eyes follow
 //! it (`dc_release::update_mark`, shared with the setup's window `dc-setup/src/update_ui.rs`), so there is no bar. There
 //! is no `update-failure` state with its retry countdown: a failed launch update opens the main window and leaves the
 //! update to the hourly check. The status line has no `update-manually` layout (Linux only in the official host).

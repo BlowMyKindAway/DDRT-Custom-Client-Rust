@@ -492,7 +492,7 @@ pub fn running(exe: &Path) -> Vec<Running> {
             );
             if name.eq_ignore_ascii_case(&wanted_name)
                 || name.eq_ignore_ascii_case("ddrt.exe")
-                || name.eq_ignore_ascii_case("ddrt.exe")
+                || name.eq_ignore_ascii_case("gravecord.exe")
             {
                 let image = image_path(entry.th32ProcessID);
                 match classify(image.as_deref(), &name, exe) {

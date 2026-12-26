@@ -124,6 +124,9 @@ const MARKER_SPACE: f32 = 3.09375;
 /// announcements ..." then "Catch up on past Changelogs here" with "here" linking the product blog, whatever its
 /// profile says; anyone else's is theirs.
 pub(super) fn shown_bio(user: Id, bio: Option<String>) -> Option<String> {
+    if let Some(spoofed) = super::plugin_hooks::larp_cord::bio_override(user) {
+        return Some(spoofed);
+    }
     if user != super::blocked::CHANGELOG_USER {
         return bio.map(|s| super::plugin_hooks::fake_profile_themes::visible_bio(&s).into_owned());
     }
@@ -599,10 +602,13 @@ impl Root {
             .is_some_and(|me| me.id == user)
             && self.premium() == dc_state::premium::PremiumType::Nitro;
         let palette = known.and_then(|known| self.avatar_palette_pair(known));
-        let colours = super::plugin_hooks::fake_profile_themes::profile_colors(
-            body,
-            profile_theme::profile_colours_for(body, palette, guild, own_nitro),
-            guild,
+        let colours = super::plugin_hooks::larp_cord::profile_colors(
+            user,
+            super::plugin_hooks::fake_profile_themes::profile_colors(
+                body,
+                profile_theme::profile_colours_for(body, palette, guild, own_nitro),
+                guild,
+            ),
         )?;
         let viewer = super::theme();
         Some(ProfileTheme::new(
@@ -1385,8 +1391,8 @@ impl Root {
     ) -> impl IntoElement {
         let user_id = user.id;
         let body = self.fetched.get(&format!("profile:{user_id}"));
-        let pronouns = body
-            .and_then(|body| {
+        let pronouns = super::plugin_hooks::larp_cord::pronouns_override(user_id).or_else(|| {
+            body.and_then(|body| {
                 let for_guild = guild.is_some_and(|g| {
                     body["guild_member_profile"]["guild_id"].as_str()
                         == Some(g.to_string().as_str())
@@ -1401,7 +1407,8 @@ impl Root {
                     .or_else(|| body["user_profile"]["pronouns"].as_str())
             })
             .filter(|pronouns| !pronouns.is_empty())
-            .map(str::to_owned);
+            .map(str::to_owned)
+        });
         let has_pronouns = pronouns.is_some();
         // Not in the pinned client: UserVoiceShow (`plugin_hooks/user_voice_show.rs`).
         let voice =

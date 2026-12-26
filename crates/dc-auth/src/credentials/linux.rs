@@ -100,7 +100,7 @@ pub(super) mod file {
     const MAGIC: &[u8; 4] = b"GCV1";
     const NONCE: usize = 12;
 
-    /// `$XDG_DATA_HOME/gravecord/credentials`, else `~/.local/share/gravecord/credentials`.
+    /// `$XDG_DATA_HOME/ddrt/credentials`, else `~/.local/share/ddrt/credentials`.
     pub fn dir() -> Option<PathBuf> {
         let data = std::env::var_os("XDG_DATA_HOME")
             .filter(|dir| !dir.is_empty())

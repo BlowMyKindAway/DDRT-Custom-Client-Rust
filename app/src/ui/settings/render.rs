@@ -420,7 +420,7 @@ pub(super) fn plain_switch(
     changed: impl Fn(&mut Root, bool) + 'static,
     cx: &mut Context<Root>,
 ) -> gpui::Stateful<gpui::Div> {
-    row_switch(id, on, changed, cx, None)
+    row_switch(id, on, move |this, next, _| changed(this, next), cx, None)
 }
 
 /// Switches from the plugin and theme pages match the vc-switch rules.
@@ -432,13 +432,23 @@ pub(super) fn plugin_switch(
     cx: &mut Context<Root>,
 ) -> gpui::Stateful<gpui::Div> {
     let palette = crate::ui::theme_interactions::plugin_colors(&id, on);
+    row_switch(id, on, move |this, next, _| changed(this, next), cx, palette)
+}
+
+pub(super) fn plugin_switch_with(
+    id: SharedString,
+    on: bool,
+    changed: impl Fn(&mut Root, bool, &mut Context<Root>) + 'static,
+    cx: &mut Context<Root>,
+) -> gpui::Stateful<gpui::Div> {
+    let palette = crate::ui::theme_interactions::plugin_colors(&id, on);
     row_switch(id, on, changed, cx, palette)
 }
 
 fn row_switch(
     id: SharedString,
     on: bool,
-    changed: impl Fn(&mut Root, bool) + 'static,
+    changed: impl Fn(&mut Root, bool, &mut Context<Root>) + 'static,
     cx: &mut Context<Root>,
     palette: Option<(gpui::Rgba, gpui::Rgba)>,
 ) -> gpui::Stateful<gpui::Div> {
@@ -471,7 +481,7 @@ fn row_switch(
         .bg(palette.map_or(background, |(track, _)| track))
         .cursor_pointer()
         .on_click(cx.listener(move |this, _, _, cx| {
-            changed(this, !on);
+            changed(this, !on, cx);
             cx.notify();
         }))
         .child(

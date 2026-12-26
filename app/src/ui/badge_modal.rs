@@ -507,11 +507,14 @@ impl Root {
         guild: Option<Id>,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
+        let mut larp = self.larp_cord_badge_elements(place, user, cx);
         let Some(body) = self.fetched.get(&format!("profile:{user}")) else {
-            return Vec::new();
+            return larp;
         };
         // Not in the pinned client: GlobalBadges' badges lead the row (`plugin_hooks/global_badges.rs`).
         let mut leading = self.global_badge_elements(place, user, cx);
+        larp.append(&mut leading);
+        let mut leading = larp;
         leading.extend(self.friendship_rank_badge(place, user, cx));
         let name = self
             .stores

@@ -61,6 +61,24 @@ pub fn notes_for_display(
     Some((heading, items))
 }
 
+/// Verified offline changelog highlights bundled with the running release when GitHub notes are unavailable.
+pub fn bundled_highlights(running: &Version) -> Option<(String, Vec<String>)> {
+    if running.core_string() != "0.7.0" {
+        return None;
+    }
+    Some((
+        "Highlights in 0.7.0".to_owned(),
+        vec![
+            "113 bundled DDT themes with swatch search, category filters, and automatic wallpaper contrast protection."
+                .to_owned(),
+            "Six native Rust plugins wired: FakeMuteAndDeafen, DDTQuestAutomator, SilentDelete, SilentEdit, LarpCord, and OSINTToolkit."
+                .to_owned(),
+            "Ed25519-signed release verification and one-time settings migration from legacy gravecord folders into %LOCALAPPDATA%\\ddrt."
+                .to_owned(),
+        ],
+    ))
+}
+
 /// Parses a markdown heading line (`# ...` through `###### ...`), returning its trimmed heading text.
 fn parse_heading(line: &str) -> Option<&str> {
     let trimmed = line.trim();
@@ -685,5 +703,16 @@ Summary paragraph.
 
         // Waiting newer version, but notes still belong to old running version -> hidden.
         assert_eq!(notes_for_display(&running, &ready, Some(&same)), None);
+    }
+
+    #[test]
+    fn bundled_highlights_cover_current_release_concisely() {
+        let current = ver("0.7.0");
+        let (title, bullets) = bundled_highlights(&current).expect("0.7.0 has bundled highlights");
+        assert_eq!(title, "Highlights in 0.7.0");
+        assert!(!bullets.is_empty() && bullets.len() <= MAX_ITEMS);
+        for bullet in bullets {
+            assert!(bullet.chars().count() <= MAX_ITEM_CHARS);
+        }
     }
 }

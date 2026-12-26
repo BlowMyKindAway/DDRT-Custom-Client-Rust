@@ -123,6 +123,12 @@ impl super::Root {
 
     /// The animated file of a user's avatar in a server (their server avatar first), as a cache key and URL.
     fn live_avatar_source(&self, user: &User, side: u32) -> Option<(String, String)> {
+        if let Some(url) = super::plugin_hooks::larp_cord::avatar_override(user.id) {
+            let path = url.split(['?', '#']).next().unwrap_or(&url);
+            let animated = path.to_ascii_lowercase().ends_with(".gif")
+                || (path.to_ascii_lowercase().ends_with(".webp") && url.contains("animated=true"));
+            return animated.then(|| (format!("larpcord-avatar:{url}"), url));
+        }
         // Not in the pinned client: UserPFP's moving avatar, or none over a custom one (`plugin_hooks/userpfp.rs`).
         if let Some(custom) = super::plugin_hooks::userpfp_live_avatar(user) {
             return custom;

@@ -104,12 +104,22 @@ jobs:
           key: linux-${{ matrix.arch }}
 
       - name: Build & package
+        env:
+          DDRT_RELEASE_SEED: ${{ secrets.DDRT_RELEASE_SEED }}
         run: |
+          git show-ref --verify --quiet refs/heads/main || git branch main origin/main
           echo "DDRT_NIGHTLY_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
           echo "DDRT_DIST_DIR=$RUNNER_TEMP/dist" >> "$GITHUB_ENV"
           export DDRT_DIST_DIR="$RUNNER_TEMP/dist"
           if [ "${{ matrix.arch }}" = "x64" ]; then
-            cargo run --locked -p xtask -- package-linux --appimage --unsigned
+            if [ -n "${DDRT_RELEASE_SEED:-}" ]; then
+              mkdir -p "$RUNNER_TEMP/ddrt-keys"
+              printf '%s' "$DDRT_RELEASE_SEED" | tr -d '[:space:]' > "$RUNNER_TEMP/ddrt-keys/ddrt-release-ed25519.seed"
+              export DDRT_RELEASE_KEYS="$RUNNER_TEMP/ddrt-keys"
+              cargo run --locked -p xtask -- package-linux --appimage
+            else
+              cargo run --locked -p xtask -- package-linux --appimage --unsigned
+            fi
           else
             cargo build --release --locked --target "${{ matrix.target }}" -p ddrt
           fi

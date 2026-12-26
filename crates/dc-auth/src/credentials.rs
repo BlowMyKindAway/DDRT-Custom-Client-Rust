@@ -41,7 +41,7 @@ fn valid_profile(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
-/// The service name of a profile's entries: `gravecord-<profile>`, or [`SERVICE`] without one.
+/// The service name of a profile's entries: `ddrt-<profile>`, or [`SERVICE`] without one.
 pub fn service_for(profile: Option<&str>) -> String {
     match profile {
         Some(profile) => format!("{SERVICE}-{profile}"),
@@ -163,8 +163,28 @@ impl Store {
         format!("{}/{name}", self.service)
     }
 
+    fn legacy_target(&self, name: &str) -> Option<String> {
+        if self.service == SERVICE {
+            Some(format!("gravecord/{name}"))
+        } else {
+            self.service
+                .strip_prefix(&format!("{SERVICE}-"))
+                .map(|profile| format!("gravecord-{profile}/{name}"))
+        }
+    }
+
     pub fn load(&self, name: &str) -> Result<Option<Token>, CredentialError> {
-        request_with(worker(), Operation::Load(self.target(name)), TIMEOUT)
+        let primary = request_with(worker(), Operation::Load(self.target(name)), TIMEOUT)?;
+        if primary.is_some() {
+            return Ok(primary);
+        }
+        if let Some(legacy) = self.legacy_target(name)
+            && let Ok(Some(token)) = request_with(worker(), Operation::Load(legacy), TIMEOUT)
+        {
+            let _ = self.save(name, &token);
+            return Ok(Some(token));
+        }
+        Ok(None)
     }
 
     pub fn save(&self, name: &str, token: &Token) -> Result<(), CredentialError> {
@@ -173,7 +193,11 @@ impl Store {
     }
 
     pub fn forget(&self, name: &str) -> Result<(), CredentialError> {
-        request_with(worker(), Operation::Forget(self.target(name)), TIMEOUT).map(|_| ())
+        let res = request_with(worker(), Operation::Forget(self.target(name)), TIMEOUT).map(|_| ());
+        if let Some(legacy) = self.legacy_target(name) {
+            let _ = request_with(worker(), Operation::Forget(legacy), TIMEOUT);
+        }
+        res
     }
 }
 

@@ -74,21 +74,27 @@ impl Root {
     /// A profile's username line as DiscordTag (module 297413) draws it with `forceUsername`: under Streamer Mode's
     /// Hide Personal Information it is the concealed tag, and `true` asks for the "Streamer Mode Enabled" tooltip.
     pub(in crate::ui) fn profile_username(&self, user: &dc_state::User) -> (String, bool) {
+        let username = super::super::plugin_hooks::larp_cord::username_override(user.id)
+            .unwrap_or_else(|| user.username.clone());
         match concealed_tag(
-            &user.username,
+            &username,
             &user.discriminator,
             self.streamer_hides_personal(),
         ) {
             Some(tag) => (tag, true),
-            None => (user.username.clone(), false),
+            None => (username, false),
         }
     }
 
     /// `427262.getName`: conceals a user's display name when it equals their unique username under Streamer Mode.
     pub(in crate::ui) fn concealed_display_name(&self, user: &dc_state::User) -> (String, bool) {
+        let display = super::super::plugin_hooks::larp_cord::display_name_override(user.id)
+            .unwrap_or_else(|| user.display_name().to_owned());
+        let username = super::super::plugin_hooks::larp_cord::username_override(user.id)
+            .unwrap_or_else(|| user.username.clone());
         concealed_display_name_for(
-            user.display_name(),
-            &user.username,
+            &display,
+            &username,
             &user.discriminator,
             self.streamer_hides_personal(),
         )

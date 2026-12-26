@@ -709,6 +709,9 @@ impl Root {
                         if self.apply_quest_rest_status(qid, &body).is_some() {
                             self.sync_quest_heartbeats(cx);
                             self.push_activity_quest_enrollment(qid, cx);
+                            if super::plugin_hooks::ddt_quest_automator::on() {
+                                self.questify_process_ddt_automator(cx);
+                            }
                         }
                     } else if let Some((challenge, invalid_retry)) =
                         super::rest_captcha::parse_captcha_response(&body)

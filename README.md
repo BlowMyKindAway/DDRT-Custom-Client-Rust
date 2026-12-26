@@ -4,8 +4,8 @@
 
 <img src="docs/media/icon.svg" alt="DDRT icon" width="128" height="128">
 
-**Native Discord desktop client rebuilt in Rust + GPUI — zero Electron, zero Chromium, 336 built-in Rust plugins.**<br>
-Built for Discord Phoenix UI parity with Vencord-style Settings and native Rust plugins compiled straight into the client.
+**Native Discord desktop client rebuilt in Rust + GPUI: zero Electron, zero Chromium, 336 built-in Rust plugins.**<br>
+Built for Discord Phoenix UI parity with Vencord-style Settings, 113 built-in preset themes, and native Rust modules compiled straight into the client.
 
 <a href="https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/releases/latest"><img src="https://img.shields.io/badge/Download%20DDRT%20for%20Windows-5865F2?style=for-the-badge&logo=windows&logoColor=white" alt="Download DDRT for Windows"></a>
 <a href="https://discord.gg/3fb9Q7ucSN"><img src="https://img.shields.io/badge/Join%20𝔛𝔭𝔩𝔬𝔦𝔱ℌ𝔲𝔟-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the XploitHub Discord server"></a>
@@ -49,6 +49,7 @@ UI framework of the Zed editor.
   NV12 hardware H.264 encode and decode on isolated capture and encode devices, noise suppression and echo cancellation.
 - **Spotify Listen Along.** Launches Spotify if it is closed, stays in sync with clock-skew and drift correction,
   supports podcasts and shared-server listeners, and includes a native status bar with re-sync and device picker controls.
+- **113 built-in themes + live QuickCSS.** Preloaded with 113 preset `.theme.css` files alongside the BetterDiscord theme store, category filters (`Dark`, `Frosted`, `Anime`, `Minimal`, `Light`), color swatches, legacy variable fallbacks, and automatic contrast protection over custom wallpapers.
 - **336 plugins built in.** Native Rust implementations compiled into the client (Vencord, Equicord, and DDRT modules). Nothing is
   injected and nothing is patched, so a Discord update cannot break them. All of them are off until you turn them on (except MessageClickActions).
 - **Nothing phones home.** There is no DDRT server, account or analytics. It talks to Discord, and to GitHub
@@ -207,20 +208,15 @@ analytics service, so there is nothing of yours collected by DDRT.
   `0.1.0 (1a2b3c4) (x64)`, and every `panic.log` entry names it. `cargo xtask package` refuses to make a release from
   a working tree with changes or from a commit that is on neither `integration` nor `main`, and prints the commit,
   which the release notes give. The stamp says which source a release claims; it does not prove it.
-- **Builds made on GitHub:** automated release workflows ([Windows](.github/workflows/ddrt-windows.yml) / [Linux](.github/workflows/ddrt-linux.yml)) and [manual test builds](.github/workflows/build.yml) build Windows and Linux packages under
-  [Actions](https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/actions). You need a GitHub account to
-  download workflow artifacts, and GitHub deletes them after 90 days. GitHub signs a record of which commit and workflow each
-  file came from. The [GitHub CLI](https://cli.github.com) checks that record:
+- **Builds made on GitHub:** automated release workflows ([Windows](.github/workflows/ddrt-windows.yml) / [Linux](.github/workflows/ddrt-linux.yml)) build and package Windows and Linux installers under
+  [Releases](https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/releases). Release workflows sign setups with the repository's Ed25519 key when configured so installed copies can self-update directly. GitHub signs a build provenance attestation recording which commit and workflow each artifact came from; check it with the [GitHub CLI](https://cli.github.com):
 
   ```bash
   gh attestation verify ddrt-win-x64-setup.exe --repo BlowMyKindAway/DDRT-Custom-Client-Rust \
-    --signer-workflow BlowMyKindAway/DDRT-Custom-Client-Rust/.github/workflows/build.yml --source-digest <commit>
+    --source-digest <commit>
   ```
 
-  These files are for checking and testing. They are not signed with the release key, so no installed copy takes one
-  as an update. If you install one, it still looks for updates in the official releases and takes the next newer one.
-  The check says nothing about the files on the Releases page: those come from the maintainer's PC, and a build of the
-  same commit on GitHub does not have the same bytes.
+  Manual `build.yml` runs without the release key are marked unsigned for testing only; installed copies only apply setups signed with `app/src/release_key.rs`.
 - **How to be sure:** [build it from source](#building-from-source) yourself, from the commit a release names.
 
 ## Built-in plugins
@@ -671,9 +667,9 @@ has Windows x64 and Linux packages. [Linux](#linux) support is experimental.
 
 The settings window has the official pages alongside Discord Phoenix features (Staff Only > Experiments, centered title bar by default). A Vencord-style **DDRT Settings** group sits after Notifications:
 
-- **DDRT:** version, runtime stats (Engine, active plugins, live memory use), Quick Actions, updates and release notes, update channel (Stable or Nightly), **Report a bug & logs** (App logs, Crash log, Voice logs, GitHub Issues), and the **𝔛𝔭𝔩𝔬𝔦𝔱ℌ𝔲𝔟** community invite.
+- **DDRT:** version, runtime stats (Engine, active plugins, live memory use), Quick Actions, live/bundled changelog highlights, one-click crash log copy, updates, update channel (Stable or Nightly), **Report a bug & logs** (App logs, Crash log, Voice logs, GitHub Issues), and the **𝔛𝔭𝔩𝔬𝔦𝔱ℌ𝔲𝔟** community invite.
 - **Plugins:** master switch, search and a 2-column compact card grid per plugin (settings unfold inside the card).
-- **Themes:** local themes, theme store, online themes, and Quick CSS.
+- **Themes:** 113 pre-installed DDT preset themes with search, category filters (`Dark`, `Frosted`, `Anime`, `Minimal`, `Light`), color/wallpaper swatches, theme store, online links, and QuickCSS.
 - **Backup & Restore:** import/export plugin settings.
 
 ### Backup & Restore
@@ -947,7 +943,7 @@ DDRT is free software under the GNU General Public License, version 3 or (at you
 [LICENSE](LICENSE). Anyone may use, change and share it; a changed version that is shared must stay open under the
 same terms.
 
-DDRT is forked from **[gravecord](https://github.com/LoreanXavier/gravecord)** (GPL-3.0-or-later) and gives it its own name (`DDRT — discord developer rusttool`), UI customizations, and icon artwork.
+DDRT is forked from **[gravecord](https://github.com/LoreanXavier/gravecord)** (GPL-3.0-or-later) and gives it its own name (`DDRT: discord developer rusttool`), UI customizations, and icon artwork.
 [NOTICE](NOTICE) has the exact terms, added under section 7 of the GPLv3.
 
 ## Credits and attributions

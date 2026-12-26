@@ -657,13 +657,17 @@ pub(super) enum Act {
     SortEmoji(super::picker::PickerSort),
     /// A role's check box of `guild-moderation-roles` (module 180798): gives the member the role or takes it away.
     MemberRole(Id),
+    PluginLarpCordImport(Id),
+    PluginLarpCordClear,
+    PluginOsintInspect(Id),
+    PluginOsintCopyProfileUrl(Id),
 }
 
 impl Act {
     /// Every row kind once (`Correction` with its first index). `ordinal` is an exhaustive match, so adding a variant
     /// without listing it here fails the build or the `act_list_is_complete` test.
     #[cfg(test)]
-    pub(super) const ALL: [Act; 270] = [
+    pub(super) const ALL: [Act; 274] = [
         Act::InventoryAbout,
         Act::CopyApplicationId,
         Act::InventoryHide,
@@ -934,6 +938,10 @@ impl Act {
         Act::CloseOtherChannelTabs,
         Act::CloseChannelTabsRight,
         Act::MemberRole(0),
+        Act::PluginLarpCordImport(0),
+        Act::PluginLarpCordClear,
+        Act::PluginOsintInspect(0),
+        Act::PluginOsintCopyProfileUrl(0),
     ];
 
     #[cfg(test)]
@@ -1209,6 +1217,10 @@ impl Act {
             Act::CloseOtherChannelTabs => 267,
             Act::CloseChannelTabsRight => 268,
             Act::MemberRole(_) => 269,
+            Act::PluginLarpCordImport(_) => 270,
+            Act::PluginLarpCordClear => 271,
+            Act::PluginOsintInspect(_) => 272,
+            Act::PluginOsintCopyProfileUrl(_) => 273,
         }
     }
 }
@@ -1328,6 +1340,10 @@ pub(super) fn status(act: Act) -> Status {
         | Act::PluginJumpToFirst
         | Act::PluginJumpToLast
         | Act::PluginToggleChatRole
+        | Act::PluginLarpCordImport(_)
+        | Act::PluginLarpCordClear
+        | Act::PluginOsintInspect(_)
+        | Act::PluginOsintCopyProfileUrl(_)
         | Act::PluginUnhideChatRoles
         | Act::PluginSetTimezone
         | Act::PluginMakeGif
@@ -7257,6 +7273,10 @@ impl Root {
             (Act::PluginStatusBypass, target) => self.bypass_status_toggle(target, cx),
             // Not in the pinned client: UserPFP (`plugin_hooks/userpfp.rs`).
             (Act::PluginSetAvatar, Target::User { user, .. }) => self.userpfp_open(user, cx),
+            (Act::PluginLarpCordImport(user), _) => self.larp_cord_import_user(user, cx),
+            (Act::PluginLarpCordClear, _) => self.larp_cord_clear(cx),
+            (Act::PluginOsintInspect(user), _) => self.osint_inspect_user(user, cx),
+            (Act::PluginOsintCopyProfileUrl(user), _) => self.osint_copy_profile_url(user, cx),
             // Not in the pinned client: GlobalBadges (`plugin_hooks/global_badges.rs`).
             (Act::PluginCopyBadgeName, Target::PluginBadge) => self.global_badge_copy(false, cx),
             // Not in the pinned client: Decor (`plugin_hooks/decor.rs`).
@@ -11222,7 +11242,9 @@ impl super::Root {
                         .current_user
                         .as_ref()
                         .is_none_or(|me| me.id != user);
-                if rdb || sc {
+                let larp = super::plugin_hooks::larp_cord::on() && user != 0;
+                let osint = super::plugin_hooks::osint_toolkit::on() && user != 0;
+                if rdb || sc || larp || osint {
                     items.push(Entry::Separator);
                 }
                 if rdb {
@@ -11245,6 +11267,8 @@ impl super::Root {
                         },
                     )));
                 }
+                self.with_larp_cord_rows(user, &mut items);
+                self.with_osint_rows(user, &mut items);
             }
             Target::Dm(id) => {
                 let rdb_on = super::plugin_hooks::review_db::config().is_some();

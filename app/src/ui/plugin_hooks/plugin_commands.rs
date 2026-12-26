@@ -50,6 +50,15 @@ enum Does {
     SaveWorkingGifs,
     /// PasscodeLock's `/lock`.
     Lock,
+    /// SilentDelete's `/silentpurge <count>`.
+    SilentPurge,
+    /// OSINTToolkit utility commands.
+    Snowflake,
+    Domain,
+    IpLookup,
+    MyIp,
+    UserSearch,
+    CordCatStatus,
 }
 
 struct Command {
@@ -119,6 +128,48 @@ const COMMANDS: &[Command] = &[
         name: "lock",
         description: "Lock DDRT until the PIN is typed",
         does: Does::Lock,
+    },
+    Command {
+        plugin: "SilentDelete",
+        name: "silentpurge",
+        description: "Silently delete your recent messages in this channel.",
+        does: Does::SilentPurge,
+    },
+    Command {
+        plugin: "OSINTToolkit",
+        name: "snowflake",
+        description: "Decode a Discord Snowflake ID into UTC timestamp and IDs.",
+        does: Does::Snowflake,
+    },
+    Command {
+        plugin: "OSINTToolkit",
+        name: "domain",
+        description: "Look up public RDAP registration metadata for a domain.",
+        does: Does::Domain,
+    },
+    Command {
+        plugin: "OSINTToolkit",
+        name: "iplookup",
+        description: "Look up public geolocation metadata for an IPv4 address.",
+        does: Does::IpLookup,
+    },
+    Command {
+        plugin: "OSINTToolkit",
+        name: "myip",
+        description: "Show your current public IPv4 metadata privately.",
+        does: Does::MyIp,
+    },
+    Command {
+        plugin: "OSINTToolkit",
+        name: "usersearch",
+        description: "Show public developer profile search links for a username.",
+        does: Does::UserSearch,
+    },
+    Command {
+        plugin: "OSINTToolkit",
+        name: "cordcatstatus",
+        description: "Check Cord.cat public service status.",
+        does: Does::CordCatStatus,
     },
     Command {
         plugin: "SaveFavoriteGIFs",
@@ -297,6 +348,36 @@ impl Root {
                         true,
                     )],
                     Does::PetPet => super::petpet::command_options(),
+                    Does::SilentPurge => vec![super::super::slash::Opt::new(
+                        "count",
+                        super::super::slash::INTEGER,
+                        "Number of your recent messages to silently delete (1-100)",
+                        true,
+                    )],
+                    Does::Snowflake => vec![super::super::slash::Opt::new(
+                        "id",
+                        super::super::slash::STRING,
+                        "Discord Snowflake ID or mention",
+                        true,
+                    )],
+                    Does::Domain => vec![super::super::slash::Opt::new(
+                        "domain",
+                        super::super::slash::STRING,
+                        "Domain name (e.g. example.com)",
+                        true,
+                    )],
+                    Does::IpLookup => vec![super::super::slash::Opt::new(
+                        "ip",
+                        super::super::slash::STRING,
+                        "Public IPv4 address",
+                        true,
+                    )],
+                    Does::UserSearch => vec![super::super::slash::Opt::new(
+                        "username",
+                        super::super::slash::STRING,
+                        "Username to search across public developer sites",
+                        true,
+                    )],
                     _ => Vec::new(),
                 };
                 built_in(
@@ -447,6 +528,37 @@ impl Root {
             }
             Does::PetPet => self.petpet_run(filled, channel, cx),
             Does::Lock => self.passcode_lock_now(cx),
+            Does::SilentPurge => {
+                let count = filled
+                    .iter()
+                    .find(|step| step.opt.name == "count")
+                    .and_then(|step| step.value.as_u64())
+                    .unwrap_or(1)
+                    .clamp(1, 100);
+                self.silent_purge_start(channel, count);
+            }
+            Does::Snowflake => {
+                let id = string_value(filled, "id");
+                self.osint_lookup_snowflake(&id, Some(channel), cx);
+            }
+            Does::Domain => {
+                let domain = string_value(filled, "domain");
+                self.osint_lookup_domain(&domain, Some(channel), cx);
+            }
+            Does::IpLookup => {
+                let ip = string_value(filled, "ip");
+                self.osint_lookup_ip(Some(&ip), Some(channel), cx);
+            }
+            Does::MyIp => {
+                self.osint_lookup_ip(None, Some(channel), cx);
+            }
+            Does::UserSearch => {
+                let username = string_value(filled, "username");
+                self.osint_lookup_usersearch(&username, channel);
+            }
+            Does::CordCatStatus => {
+                self.osint_lookup_cordcat(channel);
+            }
             Does::SaveGifs => self.save_favorite_gifs_export(cx),
             Does::SaveWorkingGifs => self.save_working_favorite_gifs_export(cx),
             Does::Refresh => {

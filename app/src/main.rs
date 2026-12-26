@@ -681,11 +681,12 @@ fn run() -> Result<()> {
     }
     // A copy started by Reload waits for the old one to release the single instance.
     relaunch::wait_for_predecessor();
-    // If an in-place update installer is already running (e.g. the user End-Tasked gravecord mid-update
+    // If an in-place update installer is already running (e.g. the user End-Tasked DDRT mid-update
     // and relaunched right away), surface its live progress splash instead of locking files or exiting blindly.
     if updater::wake_running_setup_for_current_exe() {
         return Ok(());
     }
+    storage::migrate_legacy_data_dir();
     let (mut instance, instance_error) = match instance::claim() {
         Ok(instance::Launch::Forwarded) => return Ok(()),
         Ok(instance::Launch::Unresponsive) => {
@@ -712,7 +713,7 @@ fn run() -> Result<()> {
         .ok();
     record_panics();
     record_log();
-    // A tester build always keeps a log for bug reports (Settings > Gravecord > Report a bug), other builds when it is switched on
+    // A tester build always keeps a log for bug reports (Settings > DDRT > Report a bug), other builds when it is switched on
     // there; a capture run never writes one.
     if !storage::is_capture_run()
         && logging::keep_log()

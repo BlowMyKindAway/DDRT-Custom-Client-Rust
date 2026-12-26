@@ -12045,10 +12045,38 @@ pub(crate) const DEFS: &[Def] = &[
                 },
             },
             Setting {
+                key: "deleteDelay",
+                label: "Delete Delay (ms)",
+                description: "Delay in milliseconds before deleting the replacement message.",
+                kind: Kind::Number {
+                    default: 200.0,
+                    min: 50.0,
+                    max: 2000.0,
+                    step: 50.0,
+                },
+            },
+            Setting {
                 key: "suppressNotifications",
                 label: "Suppress Notifications",
                 description: "Suppress mention notifications when replacing the message.",
                 kind: Kind::Switch { default: true },
+            },
+            Setting {
+                key: "deleteOriginal",
+                label: "Delete Original Message",
+                description: "Delete the original message from the server after sending the placeholder.",
+                kind: Kind::Switch { default: true },
+            },
+            Setting {
+                key: "purgeInterval",
+                label: "Purge Interval (ms)",
+                description: "Delay between deletions during /silentpurge.",
+                kind: Kind::Number {
+                    default: 500.0,
+                    min: 200.0,
+                    max: 3000.0,
+                    step: 100.0,
+                },
             },
         ],
     },
@@ -12060,12 +12088,37 @@ pub(crate) const DEFS: &[Def] = &[
         source: "src/userplugins/SilentEdit/index.tsx",
         authors: &["DDRT"],
         default_on: false,
-        settings: &[Setting {
-            key: "suppressNotifications",
-            label: "Suppress Notifications",
-            description: "Suppress mention notifications on silent edits.",
-            kind: Kind::Switch { default: false },
-        }],
+        settings: &[
+            Setting {
+                key: "deleteOriginalMessage",
+                label: "Delete Original Message",
+                description: "Delete the original message from the server after silent replacement.",
+                kind: Kind::Switch { default: true },
+            },
+            Setting {
+                key: "deleteDelay",
+                label: "Delete Delay (ms)",
+                description: "Delay in milliseconds before deleting the original message.",
+                kind: Kind::Number {
+                    default: 500.0,
+                    min: 50.0,
+                    max: 5000.0,
+                    step: 50.0,
+                },
+            },
+            Setting {
+                key: "suppressNotifications",
+                label: "Suppress Notifications",
+                description: "Suppress mention notifications on silent edits.",
+                kind: Kind::Switch { default: false },
+            },
+            Setting {
+                key: "interceptAllEdits",
+                label: "Intercept All Edits",
+                description: "Silently replace every message edit (including Up Arrow / normal Edit).",
+                kind: Kind::Switch { default: false },
+            },
+        ],
     },
     Def {
         id: "SilentMessageToggle",

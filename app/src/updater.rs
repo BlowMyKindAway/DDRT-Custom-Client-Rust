@@ -4,14 +4,14 @@
 //! then every hour (`setInterval(checkForUpdates, HOUR)`); an error (`UPDATE_ERROR`) shows nothing. The title bar's
 //! button is in `ui.rs`; its click is `AUTO_UPDATER_QUIT_AND_INSTALL`.
 //!
-//! gravecord has no Squirrel and puts no file of its own in a release. As P.T.'s updater does, it asks GitHub's REST API
+//! DDRT has no Squirrel and puts no file of its own in a release. As P.T.'s updater does, it asks GitHub's REST API
 //! for the release (`/repos/{owner}/{repo}/releases/latest`; the Nightly channel that tester builds follow reads the
 //! rolling `nightly` pre-release at `/releases/tags/nightly`) and takes its `ddrt-win-x64-setup.exe` asset with GitHub's
 //! upload digest. The repository is the workspace's unless the build names another (`DDRT_UPDATE_REPOSITORY`;
 //! testers cannot read a private one). The setup is downloaded into the app's data folder, checked against the digest
 //! and then against the Ed25519-signed update manifest `cargo xtask package` appends to it (`verify_signed`,
 //! `dc_release`, key in `release_key.rs`), and run silently with the installer's own arguments (`docs/installer.md`).
-//! Settings > Gravecord shows the state, progress, failures and the channel (`ui/settings/tester.rs`). While a setup is
+//! Settings > DDRT shows the state, progress, failures and the channel (`ui/settings/tester.rs`). While a setup is
 //! staged the hourly check goes on: a version newer than the staged one is downloaded and verified beside it, replaces
 //! it, and the old file is deleted. The staged setup stays installable throughout.
 //!
@@ -20,7 +20,7 @@
 //! version starts in place of this one.
 //!
 //! On Linux the AppImage updates itself the same way (`cargo xtask package-linux --appimage`): the release carries
-//! `gravecord-<version>-x86_64.AppImage`, its zsync control file (`.zsync`) and its update manifest (`.manifest`),
+//! `ddrt-<version>-x86_64.AppImage`, its zsync control file (`.zsync`) and its update manifest (`.manifest`),
 //! signed with the same release key. The manifest is checked first; then only the blocks the running AppImage lacks
 //! are downloaded (zsync-rs, seeded with the running file) into the data folder, and the result is checked against the
 //! manifest's SHA-256. The button replaces the AppImage file in place and starts it once this process has quit. Other
@@ -1329,7 +1329,7 @@ pub fn tell_setup_drawn() {
 #[cfg(not(windows))]
 pub fn tell_setup_drawn() {}
 
-/// Checks whether `gravecord-setup` is already installing into the current executable's folder.
+/// Checks whether `ddrt-setup` is already installing into the current executable's folder.
 /// If so, brings its live progress splash to the foreground and returns `true` so this second launch
 /// does not fight the installer for file locks or get silently closed mid-update.
 pub fn wake_running_setup_for_current_exe() -> bool {
@@ -1401,7 +1401,7 @@ pub fn wake_running_setup(_install_dir: &Path) -> bool {
     false
 }
 
-/// The folder of the running exe when it is a gravecord install (the installer's record is beside it). Updates apply
+/// The folder of the running exe when it is a DDRT install (the installer's record is beside it). Updates apply
 /// to installs only: a portable folder or a development build is never replaced.
 pub fn installed_dir(exe: &Path) -> Option<PathBuf> {
     let dir = exe.parent()?;
@@ -1655,7 +1655,7 @@ pub fn attach(sender: UnboundedSender<Update>) {
                                 .map_or(0, |elapsed| elapsed.as_secs());
                             let error = outcome.as_ref().err().map(failure_in_words);
                             if let Err(error) = &outcome {
-                                // The official client shows nothing for an update error; Settings > Gravecord does. A
+                                // The official client shows nothing for an update error; Settings > DDRT does. A
                                 // staged setup stays ready: only a failed download falls back.
                                 tracing::debug!(error = %format!("{error:#}"), "update check failed");
                                 if matches!(state(), State::Downloading { .. }) {

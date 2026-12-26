@@ -1,4 +1,4 @@
-//! gravecord's Windows installer. See `docs/installer.md`. Elsewhere only the platform-neutral parts build (the payload
+//! DDRT's Windows installer. See `docs/installer.md`. Elsewhere only the platform-neutral parts build (the payload
 //! format `cargo xtask package` writes, the paths and the wording) and the program says it is Windows only.
 #![deny(unsafe_code)]
 
@@ -116,7 +116,7 @@ fn setup(options: Options, exe: &Path) -> anyhow::Result<i32> {
 
     if options.silent {
         let archive = archive.ok_or_else(|| anyhow::anyhow!("this setup has no payload"))?;
-        // A folder named on the command line gets the same checks and the same `gravecord` subfolder rule as the Change
+        // A folder named on the command line gets the same checks and the same `DDRT` subfolder rule as the Change
         // button in the window.
         let dir = match &options.dir {
             Some(chosen) => paths::resolve_from_disk(chosen).map_err(anyhow::Error::msg)?,

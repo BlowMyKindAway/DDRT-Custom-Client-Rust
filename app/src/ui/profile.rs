@@ -458,19 +458,21 @@ impl Root {
                         .is_none_or(|id| id == guild.to_string().as_str())
             })
         });
-        let pronouns = body_json
-            .and_then(|body| {
-                for_guild
-                    .then(|| {
-                        body["guild_member_profile"]["pronouns"]
-                            .as_str()
-                            .filter(|pronouns| !pronouns.is_empty())
-                    })
-                    .flatten()
-                    .or_else(|| body["user_profile"]["pronouns"].as_str())
-            })
-            .filter(|pronouns| !pronouns.is_empty())
-            .map(str::to_owned);
+        let pronouns = super::plugin_hooks::larp_cord::pronouns_override(user.id).or_else(|| {
+            body_json
+                .and_then(|body| {
+                    for_guild
+                        .then(|| {
+                            body["guild_member_profile"]["pronouns"]
+                                .as_str()
+                                .filter(|pronouns| !pronouns.is_empty())
+                        })
+                        .flatten()
+                        .or_else(|| body["user_profile"]["pronouns"].as_str())
+                })
+                .filter(|pronouns| !pronouns.is_empty())
+                .map(str::to_owned)
+        });
         let bio = body_json
             .and_then(|body| {
                 for_guild

@@ -91,7 +91,7 @@ pub fn is_within(path: &Path, root: &Path) -> bool {
 /// Places the installer must never write into besides the system's own folders.
 #[derive(Debug, Default)]
 pub struct Protected {
-    /// `%LOCALAPPDATA%\gravecord`, where settings and sign-in live; the uninstaller may delete it.
+    /// `%LOCALAPPDATA%\ddrt` (or legacy `gravecord`), where settings and sign-in live; the uninstaller may delete it.
     pub data_dirs: Vec<PathBuf>,
     /// The user-profile root, and the folder holding all profiles.
     pub profile: Option<PathBuf>,
@@ -105,7 +105,7 @@ impl Protected {
         Self {
             data_dirs: var("LOCALAPPDATA")
                 .into_iter()
-                .flat_map(|dir| [dir.join("ddrt"), dir.join("ddrt")])
+                .flat_map(|dir| [dir.join("ddrt"), dir.join("gravecord")])
                 .collect(),
             profile: var("USERPROFILE"),
             system: ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)"]
@@ -185,7 +185,7 @@ fn check_spelling(dir: &Path, protected: &Protected) -> Result<(), String> {
 }
 
 /// The folder the files go to for a folder chosen by hand (the picker, or `--dir` in silent mode): checked, then
-/// given a `gravecord` subfolder when it already holds other things, then checked again.
+/// given a `DDRT` subfolder when it already holds other things, then checked again.
 pub fn resolve_from_disk(chosen: &Path) -> Result<PathBuf, String> {
     resolve_against(chosen, &Protected::from_env())
 }
@@ -212,7 +212,7 @@ pub struct Options {
     pub purge_data: bool,
     pub reg_key: Option<String>,
     pub shortcut_name: Option<String>,
-    /// Overrides `%LOCALAPPDATA%\gravecord` as the folder the uninstaller may offer to delete.
+    /// Overrides `%LOCALAPPDATA%\ddrt` as the folder the uninstaller may offer to delete.
     pub data_dir: Option<PathBuf>,
     /// Renders the window, saves a PNG and exits.
     pub screenshot: Option<PathBuf>,

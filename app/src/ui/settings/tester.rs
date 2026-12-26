@@ -76,7 +76,7 @@ impl UpdatePlatform {
     }
 }
 
-/// What clicking the Gravecord page's updater button does.
+/// What clicking the DDRT page's updater button does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum UpdaterAction {
     None,
@@ -369,8 +369,27 @@ fn reveal(path: &Path, cx: &mut gpui::App) {
     }
 }
 
+fn latest_crash_report(data_dir: &Path) -> Option<String> {
+    let raw = std::fs::read_to_string(data_dir.join("panic.log")).ok()?;
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    const MAX_BYTES: usize = 8192;
+    let slice = if trimmed.len() <= MAX_BYTES {
+        trimmed
+    } else {
+        let mut start = trimmed.len() - MAX_BYTES;
+        while start < trimmed.len() && !trimmed.is_char_boundary(start) {
+            start += 1;
+        }
+        &trimmed[start..]
+    };
+    Some(slice.to_owned())
+}
+
 impl Root {
-    /// Whether the Gravecord overview page is open and visible so the memory readout should refresh.
+    /// Whether the DDRT overview page is open and visible so the memory readout should refresh.
     pub(in crate::ui) fn ddrt_memory_active(&self, window_visible: bool) -> bool {
         self.settings
             .as_ref()
@@ -426,7 +445,21 @@ impl Root {
         self.settings_extra.memory.task = Some(task);
     }
 
-    /// The DDRT overview settings page: identity card + updater action, runtime stats, quick actions, optional
+    fn copy_crash_log(&mut self, cx: &mut Context<Self>) {
+        let header = format!(
+            "DDRT {} ({})",
+            updater::current_version(),
+            crate::provenance::short()
+        );
+        let Some(report) = crate::storage::data_dir().and_then(|dir| latest_crash_report(&dir)) else {
+            self.put_app_toast("No crash log recorded".to_owned(), true, cx);
+            return;
+        };
+        cx.write_to_clipboard(ClipboardItem::new_string(format!("{header}\n\n{report}")));
+        self.put_app_toast("Copied latest crash log".to_owned(), true, cx);
+    }
+
+    /// The DDRT overview settings page: identity card + updater action, runtime stats, quick actions,
     /// release notes, updates & diagnostics card, and community invite card.
     pub(super) fn ddrt_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let state = updater::state();
@@ -749,8 +782,12 @@ impl Root {
                 .into_any_element(),
         );
 
-        if let Some((notes_heading, bullets)) =
-            updater::notes::notes_for_display(&current, &state, status.release_notes.as_ref())
+        if let Some((notes_heading, bullets)) = updater::notes::notes_for_display(
+            &current,
+            &state,
+            status.release_notes.as_ref(),
+        )
+        .or_else(|| updater::notes::bundled_highlights(&current))
         {
             let all_releases = self
                 .settings_stop(
@@ -892,6 +929,32 @@ impl Root {
             vec![channel_control],
         );
 
+        let crash_copy_btn = self
+            .settings_stop(
+                div()
+                    .id("ddrt-copy-crash-press")
+                    .flex_none()
+                    .rounded(px(8.))
+                    .child(button(
+                        "ddrt-copy-crash",
+                        "Copy Crash Log",
+                        ButtonKind::Secondary,
+                    )),
+                "ddrt-copy-crash",
+                8.,
+                cx,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.copy_crash_log(cx);
+            }))
+            .into_any_element();
+
+        let crash_row = row(
+            "Latest crash report",
+            "Copy the trailing crash trace from panic.log together with your running build version.",
+            vec![crash_copy_btn],
+        );
+
         let report_row = self
             .settings_stop(
                 div()
@@ -941,6 +1004,8 @@ impl Root {
                     card_shell()
                         .gap(px(16.))
                         .child(channel_row)
+                        .child(div().h(px(1.)).bg(color("--border-subtle")))
+                        .child(crash_row)
                         .child(div().h(px(1.)).bg(color("--border-subtle")))
                         .child(report_row),
                 )
@@ -1090,45 +1155,63 @@ impl Root {
                 } else {
                     format!("{about}\n{shown}")
                 };
-                row(
-                    title,
-                    description,
-                    vec![
+                let mut controls = vec![
+                    self.settings_stop(
+                        div()
+                            .id(SharedString::from(open_key.clone()))
+                            .rounded(px(8.))
+                            .child(button(
+                                SharedString::from(format!("report-open-button-{index}")),
+                                "Open Folder",
+                                ButtonKind::Secondary,
+                            )),
+                        &open_key,
+                        8.,
+                        cx,
+                    )
+                    .on_click(cx.listener(move |_, _, _, cx| reveal(&open, cx)))
+                    .into_any_element(),
+                    self.settings_stop(
+                        div()
+                            .id(SharedString::from(copy_key.clone()))
+                            .rounded(px(8.))
+                            .child(button(
+                                SharedString::from(format!("report-copy-button-{index}")),
+                                "Copy Path",
+                                ButtonKind::Secondary,
+                            )),
+                        &copy_key,
+                        8.,
+                        cx,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
+                        this.put_app_toast("Copied!".to_owned(), true, cx);
+                    }))
+                    .into_any_element(),
+                ];
+                if title == "Crash log" {
+                    controls.push(
                         self.settings_stop(
                             div()
-                                .id(SharedString::from(open_key.clone()))
+                                .id("report-copy-crash-contents")
                                 .rounded(px(8.))
                                 .child(button(
-                                    SharedString::from(format!("report-open-button-{index}")),
-                                    "Open Folder",
+                                    "report-copy-crash-btn",
+                                    "Copy Log",
                                     ButtonKind::Secondary,
                                 )),
-                            &open_key,
+                            "report-copy-crash-contents",
                             8.,
                             cx,
                         )
-                        .on_click(cx.listener(move |_, _, _, cx| reveal(&open, cx)))
-                        .into_any_element(),
-                        self.settings_stop(
-                            div()
-                                .id(SharedString::from(copy_key.clone()))
-                                .rounded(px(8.))
-                                .child(button(
-                                    SharedString::from(format!("report-copy-button-{index}")),
-                                    "Copy Path",
-                                    ButtonKind::Secondary,
-                                )),
-                            &copy_key,
-                            8.,
-                            cx,
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
-                            this.put_app_toast("Copied!".to_owned(), true, cx);
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.copy_crash_log(cx);
                         }))
                         .into_any_element(),
-                    ],
-                )
+                    );
+                }
+                row(title, description, controls)
             })
             .collect();
         let keep = (!updater::tester_build()).then(|| {
@@ -1295,5 +1378,24 @@ mod tests {
     fn memory_formatting_uses_rounded_mb() {
         assert_eq!(format_memory_mb(214 * (1 << 20)), "214 MB");
         assert_eq!(format_memory_mb(214 * (1 << 20) + 600_000), "215 MB");
+    }
+
+    #[test]
+    fn latest_crash_report_reads_tail_and_ignores_missing_or_empty() {
+        let dir = std::env::temp_dir().join(format!("ddrt-crash-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(latest_crash_report(&dir), None);
+
+        std::fs::write(dir.join("panic.log"), "   \n").unwrap();
+        assert_eq!(latest_crash_report(&dir), None);
+
+        std::fs::write(dir.join("panic.log"), "panic at main.rs:10\n").unwrap();
+        assert_eq!(
+            latest_crash_report(&dir).as_deref(),
+            Some("panic at main.rs:10")
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

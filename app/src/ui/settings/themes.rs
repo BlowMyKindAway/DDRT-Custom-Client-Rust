@@ -390,10 +390,95 @@ impl ThemesTab {
     }
 }
 
+const LOCAL_PER_PAGE: usize = 20;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum LocalFilter {
+    #[default]
+    All,
+    Enabled,
+    Dark,
+    Frosted,
+    Anime,
+    Minimal,
+    Light,
+}
+
+impl LocalFilter {
+    const ALL: &'static [Self] = &[
+        Self::All,
+        Self::Enabled,
+        Self::Dark,
+        Self::Frosted,
+        Self::Anime,
+        Self::Minimal,
+        Self::Light,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::All => "All",
+            Self::Enabled => "Active",
+            Self::Dark => "Dark",
+            Self::Frosted => "Frosted",
+            Self::Anime => "Anime",
+            Self::Minimal => "Minimal",
+            Self::Light => "Light",
+        }
+    }
+
+    fn matches(self, item: &themes::LocalTheme, query: &str) -> bool {
+        let cat = match self {
+            Self::All => true,
+            Self::Enabled => item.enabled,
+            Self::Dark => item.preview.categories & themes::THEME_CAT_DARK != 0,
+            Self::Frosted => item.preview.categories & themes::THEME_CAT_FROSTED != 0,
+            Self::Anime => item.preview.categories & themes::THEME_CAT_ANIME != 0,
+            Self::Minimal => item.preview.categories & themes::THEME_CAT_MINIMAL != 0,
+            Self::Light => item.preview.categories & themes::THEME_CAT_LIGHT != 0,
+        };
+        if !cat {
+            return false;
+        }
+        query.is_empty()
+            || [&item.meta.name, &item.meta.author, &item.meta.description, &item.filename]
+                .into_iter()
+                .any(|f| f.to_ascii_lowercase().contains(query))
+    }
+}
+
+fn local_search(cx: &mut Context<Root>) -> Entity<Editor> {
+    UI_STATE.with(|s| {
+        let mut st = s.borrow_mut();
+        if let Some(ed) = &st.local_search {
+            return ed.clone();
+        }
+        let ed = cx.new(|cx| {
+            let mut e = Editor::search(editor_style(), cx);
+            e.set_keeps_text(true);
+            e.set_spellcheck(false);
+            e.set_tab_stop(true, cx);
+            e.set_placeholder("Search installed themes by name, author or file".to_owned());
+            e
+        });
+        cx.subscribe(&ed, |_, _, event: &EditorEvent, cx| {
+            if matches!(event, EditorEvent::Edited) {
+                UI_STATE.with(|s| s.borrow_mut().local_page = 0);
+                cx.notify();
+            }
+        })
+        .detach();
+        st.local_search = Some(ed.clone());
+        ed
+    })
+}
+
 struct ThemesUiState {
     tab: ThemesTab,
     store_page: usize,
     store_filter: store::Filter,
+    local_page: usize,
+    local_filter: LocalFilter,
     detail: Option<String>,
     advanced: bool,
     confirm: Option<String>,
@@ -405,6 +490,7 @@ struct ThemesUiState {
     refused: HashSet<String>,
     /// Properties whose Custom choice was picked with nothing typed yet.
     custom_waiting: HashSet<String>,
+    local_search: Option<Entity<Editor>>,
     store_search: Option<Entity<Editor>>,
     online_editor: Option<Entity<Editor>>,
     quick_css_editor: Option<Entity<Editor>>,
@@ -422,6 +508,8 @@ impl Default for ThemesUiState {
             tab: ThemesTab::Local,
             store_page: 0,
             store_filter: store::Filter::All,
+            local_page: 0,
+            local_filter: LocalFilter::All,
             detail: None,
             advanced: false,
             confirm: None,
@@ -429,6 +517,7 @@ impl Default for ThemesUiState {
             custom_fields: HashMap::new(),
             refused: HashSet::new(),
             custom_waiting: HashSet::new(),
+            local_search: None,
             store_search: None,
             online_editor: None,
             quick_css_editor: None,
@@ -1028,18 +1117,152 @@ impl Root {
             page = page.child(empty);
         } else {
             let count = local.len();
-            let mut list = column().gap(px(0.)).child(
-                row()
-                    .justify_between()
-                    .flex_wrap()
-                    .child(title(format!("Installed ({count})")))
-                    .child(import),
-            );
-            for item in local {
+            let active_count = local.iter().filter(|item| item.enabled).count();
+            let (local_filter, requested_page) = UI_STATE.with(|s| {
+                let st = s.borrow();
+                (st.local_filter, st.local_page)
+            });
+            let search_ed = local_search(cx);
+            let query = search_ed.read(cx).text().trim().to_ascii_lowercase();
+            let filtered: Vec<_> = local
+                .iter()
+                .filter(|item| local_filter.matches(item, &query))
+                .cloned()
+                .collect();
+            let shown_total = filtered.len();
+            let pages = shown_total.div_ceil(LOCAL_PER_PAGE).max(1);
+            let page_idx = requested_page.min(pages - 1);
+            let start = page_idx * LOCAL_PER_PAGE;
+            let page_items = &filtered[start..(start + LOCAL_PER_PAGE).min(shown_total)];
+
+            let clear_ed = search_ed.clone();
+            let search_box = field()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .min_w(px(0.))
+                .w_full()
+                .h(px(38.))
+                .px(px(11.))
+                .child(icon("search", 17., "--text-subtle"))
+                .child(div().flex_1().min_w(px(0.)).overflow_hidden().child(search_ed))
+                .when(!query.is_empty(), |el| {
+                    el.child(
+                        control("themes-local-search-clear")
+                            .size(px(22.))
+                            .child(icon("close", 15., "--text-subtle"))
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                clear_ed.update(cx, |e, cx| {
+                                    e.set_text("");
+                                    cx.notify();
+                                });
+                                UI_STATE.with(|s| s.borrow_mut().local_page = 0);
+                                cx.notify();
+                            })),
+                    )
+                });
+
+            let chips = row()
+                .flex_wrap()
+                .gap(px(4.))
+                .children(LocalFilter::ALL.iter().copied().map(|filter| {
+                    let selected = filter == local_filter;
+                    let text: SharedString = match filter {
+                        LocalFilter::Enabled if active_count > 0 => {
+                            format!("Active ({active_count})").into()
+                        }
+                        other => other.label().into(),
+                    };
+                    control(format!("themes-local-filter-{filter:?}"))
+                        .h(px(30.))
+                        .px(px(10.))
+                        .rounded(px(6.))
+                        .when(selected, |item| {
+                            item.bg(color("--background-mod-strong"))
+                                .text_color(color("--text-strong"))
+                        })
+                        .when(!selected, |item| {
+                            item.text_color(color("--text-subtle"))
+                                .hover(|s| s.bg(color("--background-mod-subtle")))
+                        })
+                        .child(text)
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            UI_STATE.with(|s| {
+                                let mut st = s.borrow_mut();
+                                st.local_filter = filter;
+                                st.local_page = 0;
+                            });
+                            cx.notify();
+                        }))
+                }));
+
+            let count_note = if shown_total == count {
+                format!("Installed ({count})")
+            } else {
+                format!("Showing {shown_total} of {count}")
+            };
+
+            let mut list = column()
+                .gap(px(10.))
+                .child(
+                    row()
+                        .justify_between()
+                        .flex_wrap()
+                        .child(title(count_note))
+                        .child(import),
+                )
+                .child(search_box)
+                .child(chips);
+
+            if page_items.is_empty() {
+                let reset_ed = local_search(cx);
+                let reset = action("themes-local-reset", "Show all themes", None, false).on_click(
+                    cx.listener(move |_, _, _, cx| {
+                        reset_ed.update(cx, |e, cx| {
+                            e.set_text("");
+                            cx.notify();
+                        });
+                        UI_STATE.with(|s| {
+                            let mut st = s.borrow_mut();
+                            st.local_filter = LocalFilter::All;
+                            st.local_page = 0;
+                        });
+                        cx.notify();
+                    }),
+                );
+                list = list.child(
+                    column()
+                        .gap(px(10.))
+                        .p(px(18.))
+                        .rounded(px(10.))
+                        .bg(solid("--background-surface-high"))
+                        .border_1()
+                        .border_color(color("--border-subtle"))
+                        .child(title("No themes match this filter"))
+                        .child(subtle("Try a different search keyword or switch back to All."))
+                        .child(row().child(reset)),
+                );
+            }
+
+            for item in page_items {
                 let filename = item.filename.clone();
                 let selected = pending.as_ref() == Some(&filename);
                 let enabled = item.enabled;
                 let unfolded = item.customisable && customising.as_ref() == Some(&filename);
+                let preview = item.preview;
+                let swatch = div()
+                    .flex_none()
+                    .w(px(30.))
+                    .h(px(22.))
+                    .rounded(px(5.))
+                    .overflow_hidden()
+                    .border_1()
+                    .border_color(color("--border-subtle"))
+                    .flex()
+                    .bg(gpui::rgba(preview.bg))
+                    .child(div().flex_1().h_full().bg(gpui::rgba(preview.bg)))
+                    .child(div().w(px(9.)).h_full().bg(gpui::rgba(preview.surface)))
+                    .child(div().w(px(5.)).h_full().bg(gpui::rgba(preview.accent)));
                 // A theme with settings or documented variables: the cog unfolds them under the card.
                 let cog = item.customisable.then(|| {
                     let name = filename.clone();
@@ -1081,17 +1304,36 @@ impl Root {
                     byline.push(format!("v{}", item.meta.version));
                 }
                 byline.push(filename.clone());
+                let name_row = row()
+                    .gap(px(6.))
+                    .child(title(item.meta.name.clone()).truncate())
+                    .when(preview.has_wallpaper, |r| {
+                        r.child(
+                            div()
+                                .flex_none()
+                                .px(px(5.))
+                                .py(px(1.))
+                                .rounded(px(4.))
+                                .border_1()
+                                .border_color(color("--border-subtle"))
+                                .bg(solid("--background-surface-high"))
+                                .text_size(px(10.))
+                                .font_weight(FontWeight(600.))
+                                .text_color(color("--text-muted"))
+                                .child("Wallpaper"),
+                        )
+                    });
                 let mut details = column()
                     .gap(px(2.))
                     .flex_1()
-                    .child(title(item.meta.name).truncate())
+                    .child(name_row)
                     .child(subtle(byline.join("  ·  ")).text_size(px(13.)).truncate());
                 if !item.meta.description.is_empty() && width >= 460. {
-                    details = details.child(subtle(item.meta.description).truncate());
+                    details = details.child(subtle(item.meta.description.clone()).truncate());
                 }
                 let mut entry = column()
                     .gap(px(10.))
-                    .py(px(14.))
+                    .py(px(12.))
                     .border_b_1()
                     .border_color(color("--border-subtle"));
                 if selected {
@@ -1137,6 +1379,7 @@ impl Root {
                     entry = entry.child(
                         row()
                             .gap(px(12.))
+                            .child(swatch)
                             .child(details)
                             .children(cog)
                             .child(remove)
@@ -1147,6 +1390,48 @@ impl Root {
                     }
                 }
                 list = list.child(entry);
+            }
+            if pages > 1 {
+                let mut nav = row().gap(px(9.)).justify_center().pt(px(4.));
+                for (lbl, target) in [
+                    ("Previous", page_idx.checked_sub(1)),
+                    ("Next", (page_idx + 1 < pages).then_some(page_idx + 1)),
+                ] {
+                    if lbl == "Next" {
+                        nav = nav.child(subtle(format!("{} / {pages}", page_idx + 1)).text_size(px(13.)));
+                    }
+                    let symbol = if lbl == "Next" {
+                        "chevron_right_20"
+                    } else {
+                        "chevron_small_left"
+                    };
+                    nav = if let Some(next_page) = target {
+                        nav.child(
+                            control(format!("themes-local-pager-{lbl}"))
+                                .size(px(30.))
+                                .rounded(px(7.))
+                                .bg(color("--background-mod-subtle"))
+                                .hover(|s| s.bg(color("--background-mod-strong")))
+                                .child(icon(symbol, 18., "--interactive-icon-default"))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    UI_STATE.with(|s| s.borrow_mut().local_page = next_page);
+                                    this.themes_top();
+                                    cx.notify();
+                                })),
+                        )
+                    } else {
+                        nav.child(
+                            div()
+                                .size(px(30.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .opacity(0.45)
+                                .child(icon(symbol, 18., "--text-muted")),
+                        )
+                    };
+                }
+                list = list.child(nav);
             }
             page = page.child(list);
         }
@@ -1203,10 +1488,27 @@ impl Root {
                 this.show_success_toast("Reloaded theme files".to_owned(), cx);
                 cx.notify();
             }));
+            let restore = action(
+                "themes-restore-ddt",
+                "Restore DDT themes",
+                Some("plugin_download"),
+                false,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                let n = themes::restore_bundled_themes();
+                let msg = if n > 0 {
+                    format!("Restored {n} bundled DDT theme(s)")
+                } else {
+                    "All 113 DDT preset themes already installed".to_owned()
+                };
+                this.show_success_toast(msg, cx);
+                cx.notify();
+            }));
             tools = tools.child(
                 row()
                     .flex_wrap()
                     .child(rescan)
+                    .child(restore)
                     .child(Self::themes_refresh(cx)),
             );
             if cfg.has_any_active() {

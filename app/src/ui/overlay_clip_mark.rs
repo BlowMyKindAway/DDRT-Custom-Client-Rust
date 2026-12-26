@@ -1,5 +1,5 @@
-//! The "Saving clip" toast's picture: the gravecord ghost winks, comes apart into a clapperboard that claps twice,
-//! and turns back into the ghost.
+//! The "Saving clip" toast's picture: the DDRT mark winks, comes apart into a clapperboard that claps twice,
+//! and turns back into the mark.
 //!
 //! Both shapes are drawn as the same four pieces (the board and the three stripes of its arm) with the same number of
 //! curves, so every point has one place in the ghost and one in the clapperboard. The ghost's eyes become the board's

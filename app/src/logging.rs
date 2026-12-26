@@ -1,11 +1,11 @@
 //! The log file behind Debug Logging (Voice & Video > Advanced): "Saves debug logs to voice module folder that you can
 //! upload to Discord Support". The official switch lives in the native voice module; here it switches a file logger
-//! on and off while the app runs, writing the debug events of gravecord's own crates into a file of the voice folder.
+//! on and off while the app runs, writing the debug events of DDRT's own crates into a file of the voice folder.
 //! `--log <file>` (runs driven from outside) keeps writing every debug event to its file, as before.
 //!
 //! Debug events may name user ids, so the files stay on this machine unless the user uploads them (Upload Logs).
 //! Addresses are written as scheme, host and path only: every line passes `dc_http::redact::text` on its way into a
-//! file, so no query string, fragment or user name and password of an address reaches one. gravecord's own log lines
+//! file, so no query string, fragment or user name and password of an address reaches one. DDRT's own log lines
 //! print no request or response header.
 
 use std::fs::File;

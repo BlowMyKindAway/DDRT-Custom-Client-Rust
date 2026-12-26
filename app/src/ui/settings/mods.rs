@@ -1,4 +1,4 @@
-//! The Plugins page and its nested Backup & Restore page, in the Gravecord group of the settings sidebar. Not part of
+//! The Plugins page and its nested Backup & Restore page, in the DDRT group of the settings sidebar. Not part of
 //! the pinned client, so there is no capture to match: the pages are built from the settings layer's own pieces
 //! (headings, rows, switches, radio dots, buttons, tokens) so they read as part of it. The plugins are in
 //! `crate::plugins`.
@@ -154,7 +154,12 @@ fn plugin_item_heights(
         let mut h = CARD_HEIGHT_HINT;
         for def in pair {
             if expanded.contains(def.id) {
-                h = h.max(CARD_HEIGHT_HINT + 24. + def.settings.len().max(1) as f32 * 76.);
+                let vis = def
+                    .settings
+                    .iter()
+                    .filter(|s| !is_idle_setting(def.id, s.key))
+                    .count();
+                h = h.max(CARD_HEIGHT_HINT + 24. + vis.max(1) as f32 * 76.);
             }
         }
         if row_idx + 1 == row_count {
@@ -1312,13 +1317,17 @@ impl Root {
                 )),
             cx,
         );
-        let toggle = render::plugin_switch(
+        let toggle = render::plugin_switch_with(
             SharedString::from(format!("plugin-switch-{id}")),
             enabled,
-            move |this, on| {
+            move |this, on, cx| {
                 plugins::update(|state| state.set_enabled(id, on));
                 if matches!(id, "NoPendingCount" | "NoSystemBadge") {
                     this.refresh_notification_badge();
+                } else if id == "FakeMuteAndDeafen" {
+                    this.resend_fake_voice_state();
+                } else if id == "DDTQuestAutomator" && on {
+                    this.ddt_quest_automator_run(cx);
                 }
             },
             cx,
@@ -1326,7 +1335,11 @@ impl Root {
         .into_any_element();
         // Not in the plugins' settings model: a plugin's own section (`COMPONENT` settings, `plugin_hooks.rs`).
         let own = super::super::plugin_hooks::has_own_section(id);
-        let fold = (!def.settings.is_empty() || own).then(|| {
+        let has_visible_settings = def
+            .settings
+            .iter()
+            .any(|setting| setting_visible(def, setting, state));
+        let fold = (has_visible_settings || own).then(|| {
             div()
                 .id(SharedString::from(format!("plugin-fold-{id}")))
                 .size(px(32.))
@@ -1437,7 +1450,7 @@ impl Root {
                     .children(
                         def.settings
                             .iter()
-                            .filter(|setting| shown(def, setting, state))
+                            .filter(|setting| setting_visible(def, setting, state))
                             .map(|setting| self.plugin_setting(def, setting, state, cx)),
                     )
                     .children(self.plugin_own_section(id, cx))
@@ -1455,30 +1468,23 @@ impl Root {
         let id = def.id;
         let key = setting.key;
         let value = state.value(id, key);
-        // A setting with nothing to act on yet says so under itself (`IDLE_SETTINGS`).
-        let idle = plugins::IDLE_SETTINGS
-            .iter()
-            .find(|(idle_id, idle_key, _)| *idle_id == id && *idle_key == key)
-            .map(|(_, _, why)| {
-                div()
-                    .text_size(px(12.))
-                    .line_height(px(16.))
-                    .text_color(color("--text-feedback-warning"))
-                    .child(format!("Nothing to act on here yet: {why}."))
-            });
-        let control = match &setting.kind {
+        match &setting.kind {
             Kind::Switch { .. } => row(
                 setting.label,
                 setting.description,
-                render::plugin_switch(
+                render::plugin_switch_with(
                     SharedString::from(format!("plugin-setting-{id}-{key}")),
                     value.as_bool().unwrap_or(false),
-                    move |this, on| {
+                    move |this, on, cx| {
                         plugins::update(|state| {
                             state.set_value(id, key, &serde_json::Value::Bool(on));
                         });
                         if id == "NoPendingCount" {
                             this.refresh_notification_badge();
+                        } else if id == "FakeMuteAndDeafen" {
+                            this.resend_fake_voice_state();
+                        } else if id == "DDTQuestAutomator" && on {
+                            this.ddt_quest_automator_run(cx);
                         }
                     },
                     cx,
@@ -1620,16 +1626,6 @@ impl Root {
                 &value,
                 cx,
             ),
-        };
-        match idle {
-            Some(idle) => div()
-                .flex()
-                .flex_col()
-                .gap(px(4.))
-                .child(control)
-                .child(idle)
-                .into_any_element(),
-            None => control,
         }
     }
 
@@ -2327,6 +2323,17 @@ impl Root {
     }
 }
 
+fn is_idle_setting(id: &str, key: &str) -> bool {
+    plugins::IDLE_SETTINGS
+        .iter()
+        .any(|(idle_id, idle_key, _)| *idle_id == id && *idle_key == key)
+}
+
+/// Hides conditional settings whose guard switch is off and settings without a live client target yet.
+fn setting_visible(def: &Def, setting: &plugins::Setting, state: &plugins::State) -> bool {
+    shown(def, setting, state) && !is_idle_setting(def.id, setting.key)
+}
+
 /// A setting is listed unless the original hides it while a switch of its plugin is off.
 fn shown(def: &Def, setting: &plugins::Setting, state: &plugins::State) -> bool {
     plugins::SHOWN_WHEN
@@ -2618,5 +2625,18 @@ mod tests {
         let heights = plugin_item_heights(&shown, &HashSet::new(), false);
         assert_eq!(heights.len(), 1 + shown.len());
         assert!(heights[0] > 200.);
+    }
+
+    #[test]
+    fn idle_settings_are_hidden_from_plugin_cards() {
+        let state = plugins::State::default();
+        for (id, key, _) in plugins::IDLE_SETTINGS {
+            let def = plugins::def(id).expect("idle plugin exists");
+            let setting = def.setting(key).expect("idle setting exists");
+            assert!(
+                !setting_visible(def, setting, &state),
+                "{id}.{key} should be hidden from the UI"
+            );
+        }
     }
 }

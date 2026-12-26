@@ -523,7 +523,11 @@ fn uninstall_as(dir: &Path, removal: &Removal, me: Option<&Path>) -> Result<()> 
 }
 
 fn remove_data(dir: &Path) -> Result<()> {
-    if dir.file_name().is_some_and(|name| name == "ddrt" || name == "ddrt") && dir.is_dir() {
+    if dir
+        .file_name()
+        .is_some_and(|name| name == "ddrt" || name == "gravecord")
+        && dir.is_dir()
+    {
         std::fs::remove_dir_all(dir)
             .with_context(|| format!("Could not remove {}", dir.display()))?;
     }

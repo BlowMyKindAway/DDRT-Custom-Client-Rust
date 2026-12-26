@@ -6,16 +6,17 @@ use super::super::{Root, color, icon};
 use super::plugin_notifications::{Action, Notification};
 use crate::plugins::State;
 use crate::plugins::questify::{
-    AutoCompleteKind, AutoCompleteSettings, AutoCompleteTypes, HideSettings, ID, IncludedTypes,
-    QuestButtonAction, QuestButtonDisplay, QuestButtonIndicator, QuestCompletionState, QuestStatus,
-    QuestSubsort, QuestTileGradient, ResolvedAutoCompleteTask, Rgb, TileTheme, UiSettings,
-    auto_complete_button_label, completed_quest_notification_text, count_included_unclaimed_quests,
-    find_new_excluded_ids, find_new_included_quests, format_claim_deadline, format_hidden_statuses,
-    format_orbs_balance, format_quest_order, format_quest_time, get_quest_status,
-    is_mobile_video_desktop_compatible, move_status_in_order, new_excluded_notification_text,
-    new_quests_notification_text, normalize_quest_name, parse_hidden_statuses, parse_quest_order,
-    resolve_auto_complete_task, running_game_conflicts, sort_claimed_quests, sort_quests,
-    stored_task_progress, toggle_hidden_status, valid_resume_ids, video_initial_progress,
+    AUTO_COMPLETE_TASK_TYPES, AutoCompleteKind, AutoCompleteSettings, AutoCompleteTypes,
+    HideSettings, ID, IncludedTypes, QuestButtonAction, QuestButtonDisplay, QuestButtonIndicator,
+    QuestCompletionState, QuestStatus, QuestSubsort, QuestTileGradient, ResolvedAutoCompleteTask,
+    Rgb, TileTheme, UiSettings, auto_complete_button_label, completed_quest_notification_text,
+    count_included_unclaimed_quests, find_new_excluded_ids, find_new_included_quests,
+    format_claim_deadline, format_hidden_statuses, format_orbs_balance, format_quest_order,
+    format_quest_time, get_quest_status, is_mobile_video_desktop_compatible, move_status_in_order,
+    new_excluded_notification_text, new_quests_notification_text, normalize_quest_name,
+    parse_hidden_statuses, parse_quest_order, resolve_auto_complete_task, running_game_conflicts,
+    sort_claimed_quests, sort_quests, stored_task_progress, toggle_hidden_status, valid_resume_ids,
+    video_initial_progress,
 };
 use dc_state::quests::{ClaimedQuest, Filter, Quest, SortMethod};
 use gpui::{
@@ -391,7 +392,19 @@ pub(in crate::ui) fn read_auto_in(state: &State) -> Option<AutoCompleteSettings>
 }
 
 fn current_auto() -> AutoCompleteSettings {
-    crate::plugins::with(read_auto_in).unwrap_or_default()
+    let mut settings = crate::plugins::with(read_auto_in).unwrap_or_default();
+    if super::ddt_quest_automator::on() {
+        settings.allow_changing_dangerous_settings = true;
+        settings.auto_complete_quests = true;
+        settings.auto_enroll_quests |= super::ddt_quest_automator::auto_enroll_enabled();
+        settings.simultaneously = true;
+        settings.make_mobile_video_desktop_compatible = true;
+        settings.complete_video_quicker = true;
+        for &task in AUTO_COMPLETE_TASK_TYPES {
+            settings.types.tasks.insert(task.to_owned(), true);
+        }
+    }
+    settings
 }
 
 fn auto_complete_blocked_in_run() -> bool {
@@ -1151,6 +1164,9 @@ impl Root {
         prev_excluded: &HashSet<String>,
         cx: &mut Context<Self>,
     ) {
+        if super::ddt_quest_automator::on() {
+            self.questify_process_ddt_automator(cx);
+        }
         let Some(settings) = current_ui() else {
             return;
         };
@@ -1230,29 +1246,31 @@ impl Root {
         data: &Value,
         cx: &mut Context<Self>,
     ) {
-        let Some(settings) = current_ui() else {
-            return;
-        };
-        if settings.hide.disable_quests_everything {
-            return;
-        }
-        validate_ignored(
-            &self.quests.store.quests,
-            &self.quests.store.excluded_quests,
-        );
         let status = &data["user_status"];
         let Some(quest_id) = status["quest_id"].as_str() else {
             return;
         };
         let claimed = status["claimed_at"].as_str().is_some();
-        let Some(completed_raw) = status["completed_at"].as_str() else {
-            return;
-        };
-        // Stop any running auto-complete entry now that Discord confirmed completion.
-        self.questify_finish_entry_if_present(quest_id, cx);
+        let completed_now = status["completed_at"].as_str().is_some();
+        if completed_now {
+            self.questify_finish_entry_if_present(quest_id, cx);
+        }
+
+        let ddt_notify = super::ddt_quest_automator::on()
+            && super::ddt_quest_automator::notify_on_complete();
+        let ui_settings = current_ui().filter(|s| !s.hide.disable_quests_everything);
+        if ui_settings.is_some() {
+            validate_ignored(
+                &self.quests.store.quests,
+                &self.quests.store.excluded_quests,
+            );
+        }
         if claimed {
             return;
         }
+        let Some(completed_raw) = status["completed_at"].as_str() else {
+            return;
+        };
         let recently_completed = chrono::DateTime::parse_from_rfc3339(completed_raw)
             .ok()
             .is_some_and(|dt| {
@@ -1270,15 +1288,35 @@ impl Root {
         if !first_time {
             return;
         }
-        crate::plugins::note(ID);
-        if settings.notify_on_quest_complete {
-            let quest_name = self
-                .quests
-                .store
-                .quests
-                .iter()
-                .find(|q| q.id == quest_id)
-                .map_or("Quest", |q| q.config.quest_name.as_str());
+
+        let quest_name = self
+            .quests
+            .store
+            .quests
+            .iter()
+            .find(|q| q.id == quest_id)
+            .map_or("Quest", |q| q.config.quest_name.as_str());
+        if let Some(settings) = ui_settings {
+            crate::plugins::note(ID);
+            if settings.notify_on_quest_complete {
+                let (title, body) = completed_quest_notification_text(quest_name);
+                self.plugin_notify(
+                    Notification {
+                        title,
+                        body,
+                        icon: None,
+                        action: Action::OpenQuests,
+                    },
+                    true,
+                    cx,
+                );
+            }
+            play_alert_sound(
+                settings.quest_completed_alert_sound.as_deref(),
+                settings.quest_completed_alert_volume,
+            );
+        } else if ddt_notify {
+            crate::plugins::note(super::ddt_quest_automator::ID);
             let (title, body) = completed_quest_notification_text(quest_name);
             self.plugin_notify(
                 Notification {
@@ -1291,11 +1329,63 @@ impl Root {
                 cx,
             );
         }
-        play_alert_sound(
-            settings.quest_completed_alert_sound.as_deref(),
-            settings.quest_completed_alert_volume,
-        );
     }
+
+    pub(in crate::ui) fn questify_process_ddt_automator(&mut self, cx: &mut Context<Self>) {
+        if auto_complete_blocked_in_run() || !super::ddt_quest_automator::on() {
+            return;
+        }
+        let auto_enroll = super::ddt_quest_automator::auto_enroll_enabled();
+        let auto = current_auto();
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        let candidates: Vec<(String, bool, bool)> = self
+            .quests
+            .store
+            .quests
+            .iter()
+            .filter(|q| !q.is_completed() && !q.is_claimed() && !q.is_expired(now_ms))
+            .map(|q| {
+                (
+                    q.id.clone(),
+                    q.is_enrolled(),
+                    resolve_auto_complete_task(q, &auto, now_ms).is_some(),
+                )
+            })
+            .collect();
+
+        for (quest_id, enrolled, completable) in candidates {
+            if completable && (enrolled || auto_enroll) {
+                self.questify_start_auto_complete(&quest_id, false, cx);
+            } else if auto_enroll && !enrolled {
+                self.send_quest_enroll(
+                    &quest_id,
+                    super::super::quest_menu::QuestSurface::QuestHome,
+                    cx,
+                );
+            }
+        }
+    }
+}
+
+pub(in crate::ui) fn questify_queue_snapshot() -> Vec<(String, String, f64, f64, bool)> {
+    RUNTIME.with(|cell| {
+        cell.borrow()
+            .queue
+            .iter()
+            .map(|e| {
+                (
+                    e.quest_id.clone(),
+                    e.quest_name.clone(),
+                    e.progress,
+                    e.task.target_adjusted,
+                    e.status == EntryStatus::Running,
+                )
+            })
+            .collect()
+    })
+}
+
+impl Root {
 
     /// Prepends Questify's own items (Mark/Unmark as Ignored, Enroll, Start/Stop Auto-Complete, Copy Quest ID)
     /// to a Quest tile's context menu.

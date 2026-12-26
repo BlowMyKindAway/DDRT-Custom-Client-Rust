@@ -525,10 +525,19 @@ impl Root {
                 self.viewport.1,
             );
         }
-        let height = match menu.side {
+        let base = match menu.side {
             Side::Input => 250.,
             Side::Output => 198.,
         };
+        let extra = if super::plugin_hooks::fake_mute_and_deafen::on() {
+            match menu.side {
+                Side::Input => 52.,
+                Side::Output => 88.,
+            }
+        } else {
+            0.
+        };
+        let height = base + extra;
         (f32::from(menu.at.y) - 4. - height)
             .min((self.viewport.1 - 8. - height).max(8.))
             .max(8.)
@@ -609,6 +618,63 @@ impl Root {
             |side: Side, id: &'static str, label: &'static str, cx: &mut Context<Self>| {
                 self.audio_slider_row(side, id, label.to_owned(), call, cx)
             };
+        let checkbox_row = |id: &'static str,
+                            label: String,
+                            checked: bool,
+                            on_click: fn(&mut Root, &mut Context<Root>),
+                            cx: &mut Context<Self>|
+         -> AnyElement {
+            div()
+                .id(id)
+                .h(px(36.))
+                .p(px(8.))
+                .rounded(px(2.))
+                .cursor_pointer()
+                .flex()
+                .items_center()
+                .hover(|style| {
+                    style
+                        .bg(tone(call, "--interactive-background-hover"))
+                        .rounded(px(4.))
+                })
+                .on_click(cx.listener(move |this, _, _, cx| on_click(this, cx)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .mr(px(8.))
+                        .text_size(px(14.))
+                        .line_height(px(18.))
+                        .font_weight(FontWeight(500.))
+                        .text_color(tone(call, "--text-strong"))
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .size(px(20.))
+                        .rounded(px(4.))
+                        .border_1()
+                        .border_color(if checked {
+                            color("--checkbox-border-selected-default")
+                        } else {
+                            color("--checkbox-border-default")
+                        })
+                        .bg(if checked {
+                            color("--checkbox-background-selected-default")
+                        } else {
+                            color("--checkbox-background-default")
+                        })
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .when(checked, |this| {
+                            this.child(icon("checkbox_check", 18., "--white"))
+                        }),
+                )
+                .into_any_element()
+        };
         let panel = if call {
             let (level, _) = prefs.processing.meter();
             let live = !self.engine_mute();
@@ -682,57 +748,13 @@ impl Root {
                     cx,
                 ))
                 .child(separator())
-                .child(
-                    div()
-                        .id("audio-deafen")
-                        .h(px(36.))
-                        .p(px(8.))
-                        .rounded(px(2.))
-                        .cursor_pointer()
-                        .flex()
-                        .items_center()
-                        .hover(|style| {
-                            style
-                                .bg(tone(call, "--interactive-background-hover"))
-                                .rounded(px(4.))
-                        })
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_self_deaf(cx)))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .mr(px(8.))
-                                .text_size(px(14.))
-                                .line_height(px(18.))
-                                .font_weight(FontWeight(500.))
-                                .text_color(tone(call, "--text-strong"))
-                                .child(dc_intl::tr("Deafen")),
-                        )
-                        .child(
-                            div()
-                                .flex_none()
-                                .size(px(20.))
-                                .rounded(px(4.))
-                                .border_1()
-                                .border_color(if deafened {
-                                    color("--checkbox-border-selected-default")
-                                } else {
-                                    color("--checkbox-border-default")
-                                })
-                                .bg(if deafened {
-                                    color("--checkbox-background-selected-default")
-                                } else {
-                                    color("--checkbox-background-default")
-                                })
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .when(deafened, |this| {
-                                    this.child(icon("checkbox_check", 18., "--white"))
-                                }),
-                        ),
-                )
+                .child(checkbox_row(
+                    "audio-deafen",
+                    dc_intl::tr("Deafen").to_owned(),
+                    deafened,
+                    |this, cx| this.toggle_self_deaf(cx),
+                    cx,
+                ))
         } else {
             panel
                 .child(volume_row(
@@ -746,6 +768,89 @@ impl Root {
                     cx,
                 ))
                 .child(separator())
+        };
+        let panel = if super::plugin_hooks::fake_mute_and_deafen::on() {
+            use super::plugin_hooks::fake_mute_and_deafen as fmd;
+            let with_fake = match side {
+                Side::Input => {
+                    let row = panel.child(checkbox_row(
+                        "audio-fake-mute",
+                        "Fake Mute".to_owned(),
+                        fmd::is_fake_muted(),
+                        |this, cx| {
+                            let next = fmd::toggle_fake_mute();
+                            this.resend_fake_voice_state();
+                            this.show_success_toast(
+                                if next {
+                                    "Fake Mute enabled"
+                                } else {
+                                    "Fake Mute disabled"
+                                }
+                                .to_owned(),
+                                cx,
+                            );
+                        },
+                        cx,
+                    ));
+                    if call {
+                        row.child(checkbox_row(
+                            "audio-fake-video",
+                            "Fake Camera".to_owned(),
+                            fmd::is_fake_video(),
+                            |this, cx| {
+                                let next = fmd::toggle_fake_video();
+                                this.resend_fake_voice_state();
+                                this.show_success_toast(
+                                    if next {
+                                        "Fake Camera enabled"
+                                    } else {
+                                        "Fake Camera disabled"
+                                    }
+                                    .to_owned(),
+                                    cx,
+                                );
+                            },
+                            cx,
+                        ))
+                    } else {
+                        row
+                    }
+                }
+                Side::Output => panel
+                    .child(checkbox_row(
+                        "audio-auto-mute-fake-deafen",
+                        "AutoMute (FakeDeafen)".to_owned(),
+                        fmd::auto_mute_on_deafen(),
+                        |this, cx| {
+                            fmd::toggle_auto_mute();
+                            this.resend_fake_voice_state();
+                            cx.notify();
+                        },
+                        cx,
+                    ))
+                    .child(checkbox_row(
+                        "audio-fake-deafen",
+                        "Fake Deafen".to_owned(),
+                        fmd::is_fake_deafened(),
+                        |this, cx| {
+                            let next = fmd::toggle_fake_deaf();
+                            this.resend_fake_voice_state();
+                            this.show_success_toast(
+                                if next {
+                                    "Fake Deafen enabled"
+                                } else {
+                                    "Fake Deafen disabled"
+                                }
+                                .to_owned(),
+                                cx,
+                            );
+                        },
+                        cx,
+                    )),
+            };
+            with_fake.child(separator())
+        } else {
+            panel
         };
         let panel = panel.child(
             div()
