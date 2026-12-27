@@ -16,7 +16,7 @@ Built for Discord Phoenix UI parity with Vencord-style Settings, 113 built-in pr
 ![Built with](https://img.shields.io/badge/Rust%20%2B%20GPUI-2b2b2b?style=flat-square&logo=rust&logoColor=white)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-2b2b2b?style=flat-square)
 
-<img src="docs/media/demo.gif" alt="DDRT running: switching servers, opening a chat, a profile and the plugin list" width="100%">
+<img src="docs/media/hero.webp" alt="DDRT native Discord client on Windows x64 showing server channels, message embeds, PasscodeLock toggle, and Quest watcher" width="100%">
 
 **[Why](#why-ddrt) · [Screenshots](#screenshots) · [Install](#install) · [Features](#features) · [Plugins](#built-in-plugins) · [Your data](#your-account-and-your-data) · [Status](#status) · [Building](#building-from-source) · [Community](#community) · [Credits](#credits-and-attributions)**
 
@@ -108,14 +108,12 @@ trimming.
 
 | | |
 | - | - |
-| <img src="docs/media/dm-profile.webp" alt="A direct message with the profile panel open"> | <img src="docs/media/voice-call.webp" alt="A voice channel with several people in a call"> |
-| **Direct messages and profiles** | **Voice and video calls** |
-| <img src="docs/media/go-live.webp" alt="Sharing a screen with Go Live"> | <img src="docs/media/plugins.webp" alt="The built-in plugin list in settings"> |
-| **Go Live** | **328 built-in plugins** |
-| <img src="docs/media/pickers.webp" alt="The emoji picker open over a chat"> | <img src="docs/media/settings.webp" alt="The appearance settings with the theme list"> |
-| **Emoji picker with server emoji** | **Settings and themes** |
-| <img src="docs/media/quick-switcher.webp" alt="The quick switcher listing recent channels, mentions and unread channels"> | <img src="docs/media/hero-light.webp" alt="A server text channel in the light theme"> |
-| **Quick switcher (Ctrl+K)** | **Light, dark and Midnight themes** |
+| <img src="docs/media/ddrt-overview.webp" alt="DDRT overview in settings showing 0.7.0 stable, Rust + GPUI engine, 14 of 336 active plugins, and 97 MB memory usage"> | <img src="docs/media/plugins.webp" alt="Built-in native Rust plugin list in DDRT settings showing 14 of 336 plugins active with tag and origin filters"> |
+| **DDRT overview & diagnostics (97 MB RAM)** | **336 built-in native Rust plugins** |
+| <img src="docs/media/settings.webp" alt="Appearance settings showing DDRT, Original, and Custom icon sets and default themes"> | <img src="docs/media/backup-restore.webp" alt="Backup & Restore settings for importing Vencord/Equicord backups and exporting DDRT plugin configs"> |
+| **Appearance & DDRT Icon Set** | **Backup & Restore (Vencord/Equicord import)** |
+| <img src="docs/media/passcode-lock.webp" alt="PasscodeLock 6-digit PIN overlay locking DDRT"> | <img src="docs/media/hero.webp" alt="DDRT main server channel view with DDRT home icon, PasscodeLock header toggle, and active Quest watcher"> |
+| **PasscodeLock (6-digit PIN screen)** | **Native chat UI & Quest watcher** |
 
 ## Your account and your data
 
