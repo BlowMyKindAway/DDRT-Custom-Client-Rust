@@ -36,6 +36,13 @@ impl ScrollSpring {
 
     /// [`Self::start`] for a scroller the mouse wheel is not moving: a wheel glide on another scroller keeps going.
     pub(in crate::ui) fn aim(&mut self, from: f64, to: f64) {
+        let cfg = super::super::motion_config::get();
+        if !cfg.enabled || !cfg.scroll_spring_enabled {
+            self.from = to;
+            self.target = to;
+            self.abort();
+            return;
+        }
         self.target = to;
         self.from = from;
         self.accumulator = 0.;
@@ -57,7 +64,11 @@ impl ScrollSpring {
     }
 
     fn updates(&self, velocity: f64, position: f64) -> (f64, f64, f64) {
-        let acceleration = (-TENSION * (position - self.target) + -FRICTION * velocity) / MASS;
+        let cfg = super::super::motion_config::get();
+        let tension = f64::from(cfg.scroll_tension).max(TENSION * 0.25);
+        let friction = f64::from(cfg.scroll_friction).max(FRICTION * 0.25);
+        let mass = f64::from(cfg.scroll_mass).max(MASS * 0.25);
+        let acceleration = (-tension * (position - self.target) + -friction * velocity) / mass;
         let velocity = velocity + acceleration * STEP;
         (position + velocity * STEP, velocity, acceleration)
     }

@@ -117,21 +117,27 @@ pub(in crate::ui) fn pill_pose(row: &str, mark: Mark) -> (f32, f32, f32) {
         }
     });
 
-    // Opacity & shift follow `200 ms ease-out` (`@0x163b26d0`).
+    // Opacity & shift follow configured pill duration (stock: 200 ms ease-out).
+    let cfg = super::frame_cfg();
+    let pill_css = if cfg.enabled && cfg.guild_pill_enabled {
+        css(cfg.scale_ms(f64::from(cfg.guild_pill_ms)), Ease::EaseOut).full_motion()
+    } else {
+        css(0., Ease::Linear)
+    };
     let op_target = if mark == Mark::Hidden { 0. } else { 1. };
-    let [_, opacity, _, _] = animate(key(&("rail-pill-op", row)), [0., op_target, 0., 0.], PILL);
+    let [_, opacity, _, _] = animate(key(&("rail-pill-op", row)), [0., op_target, 0., 0.], pill_css);
     let opacity = opacity as f32;
     let shift = (1. - opacity) * -4.;
 
     // Height target (`0x836a1b6..0x836a1e1`): shrinks to 0 while an unread pill fades out.
     let (height_target, height_css) = if mark == Mark::Hidden && was_popping {
         if opacity > 0.01 {
-            (0., PILL)
+            (0., pill_css)
         } else {
             (8., css(0., Ease::Linear))
         }
     } else {
-        (mark.target()[0], PILL)
+        (mark.target()[0], pill_css)
     };
     let eased_height = super::value(key(&("rail-pill-h", row)), height_target as f32, height_css);
     let height = pop_height.unwrap_or(eased_height).max(0.);
@@ -191,23 +197,35 @@ pub(in crate::ui) fn pill(row: &str, selected: bool, unread: bool) -> AnyElement
 }
 
 /// The tile's background while the row is hovered or selected (`.wrapper:hover .childWrapper`), moving between
-/// `rest` and `--background-brand` over .15s.
+/// `rest` and `--background-brand` over configured guild icon duration (stock: .15s).
 pub(in crate::ui) fn tile_background(row: &str, selected: bool, rest: &str) -> Rgba {
+    let cfg = super::frame_cfg();
+    let tile_css = if cfg.enabled && cfg.guild_icon_morph {
+        css(cfg.scale_ms(f64::from(cfg.guild_icon_ms)), Ease::EaseOut)
+    } else {
+        css(0., Ease::Linear)
+    };
     let lit = selected || hovered(hover_key(row));
     super::color(
         key(&("rail-tile-bg", row)),
         color(if lit { "--background-brand" } else { rest }),
-        TILE,
+        tile_css,
     )
 }
 
 /// The same for the tile's glyph or letters (`--text-default` to `--white`).
 pub(in crate::ui) fn tile_foreground(row: &str, selected: bool) -> Rgba {
+    let cfg = super::frame_cfg();
+    let tile_css = if cfg.enabled && cfg.guild_icon_morph {
+        css(cfg.scale_ms(f64::from(cfg.guild_icon_ms)), Ease::EaseOut)
+    } else {
+        css(0., Ease::Linear)
+    };
     let lit = selected || hovered(hover_key(row));
     super::color(
         key(&("rail-tile-fg", row)),
         color(if lit { "--white" } else { "--text-default" }),
-        TILE,
+        tile_css,
     )
 }
 

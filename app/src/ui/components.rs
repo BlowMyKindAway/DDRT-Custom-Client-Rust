@@ -1468,6 +1468,8 @@ impl Root {
                         .child(icon("access_launch", 16., colors.text)),
                 )
             });
+        let press_key = motion::key(&("component-btn", &key));
+        let press_scale = motion::button_press_scale(press_key);
         let element = div()
             .id(SharedString::from(key))
             .relative()
@@ -1487,6 +1489,9 @@ impl Root {
             .line_height(px(18.))
             .font_weight(FontWeight(500.))
             .rule(motion::Rule::Button)
+            .when(press_scale != 1., |this| {
+                this.paint_scale(press_scale, gpui::point(0.5, 0.5))
+            })
             .child(content)
             .when(loading, |this| {
                 this.child(
@@ -1512,7 +1517,17 @@ impl Root {
                 .cursor_pointer()
                 .hover(move |style| style.bg(color(hover)))
                 .active(move |style| style.bg(color(active)))
+                .on_mouse_down(MouseButton::Left, move |_, _, _| {
+                    motion::set_button_pressed(press_key, true);
+                })
+                .on_mouse_up(MouseButton::Left, move |_, _, _| {
+                    motion::set_button_pressed(press_key, false);
+                })
+                .on_mouse_up_out(MouseButton::Left, move |_, _, _| {
+                    motion::set_button_pressed(press_key, false);
+                })
                 .on_click(cx.listener(move |this, _, _, cx| {
+                    motion::set_button_pressed(press_key, false);
                     if let Some(premium) = &premium {
                         this.open_premium_button(premium.clone(), cx);
                     } else if link {

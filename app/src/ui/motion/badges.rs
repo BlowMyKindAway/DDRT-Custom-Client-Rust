@@ -69,7 +69,12 @@ impl ReducedFade {
         if self.done {
             return self.to;
         }
-        let t = ((now - self.start) / REDUCED_MS).clamp(0., 1.);
+        let dur = super::frame_cfg().scale_ms(f64::from(super::frame_cfg().badge_pop_ms));
+        if dur <= 0. {
+            self.done = true;
+            return self.to;
+        }
+        let t = ((now - self.start) / dur).clamp(0., 1.);
         if t >= 1. {
             self.done = true;
             return self.to;
@@ -109,7 +114,8 @@ pub fn frame(badge_key: u64, count: u64) -> Option<BadgeFrame> {
 /// styling across the exit animation.
 pub fn frame_with_tone(badge_key: u64, count: u64, low_importance: bool) -> Option<BadgeFrame> {
     let now = super::now();
-    let reduced = super::reduced();
+    let cfg = super::frame_cfg();
+    let reduced = super::reduced() || !cfg.enabled || !cfg.badge_pop_enabled;
     let focused = super::window_active();
 
     STORE.with(|store| {

@@ -86,7 +86,9 @@ pub fn frame(item: &str) -> Option<(f32, Bounds<Pixels>, bool)> {
         return None;
     }
     let target = if state.closing { 0. } else { 1. };
-    let t = value_from(key(&("media-viewer-shared", state.run)), 0., target, SHARED);
+    let cfg = super::frame_cfg();
+    let spec = Css::new(cfg.scale_ms(f64::from(cfg.lightbox_zoom_ms)), Ease::Bezier(0.4, 0., 0.2, 1.)).full_motion();
+    let t = value_from(key(&("media-viewer-shared", state.run)), 0., target, spec);
     Some((t, state.source, state.closing))
 }
 

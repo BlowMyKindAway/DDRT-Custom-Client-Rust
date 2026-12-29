@@ -63,6 +63,8 @@ mod boost_apply;
 mod boost_purchase;
 mod call_background;
 mod call_cameras;
+mod dev_console;
+mod motion_config;
 mod call_idle;
 mod call_menus;
 mod call_popout;
@@ -12449,6 +12451,18 @@ impl Root {
                     this.hover(|style| style.bg(color("--interactive-background-hover")))
                 })
                 .active(|style| style.bg(color("--interactive-background-active")))
+                .when(
+                    motion::frame_cfg().enabled && motion::frame_cfg().channel_hover_enabled,
+                    |this| {
+                        this.transition(
+                            motion::Props::BACKGROUND,
+                            motion::css(
+                                f64::from(motion::frame_cfg().channel_hover_ms),
+                                motion::Ease::EaseOut,
+                            ),
+                        )
+                    },
+                )
                 .child(
                     div()
                         .w_full()
@@ -13397,8 +13411,24 @@ impl Root {
             });
         let has_top_notice = self.notice_bar_height(cx) > 0.;
         let weak_root = cx.entity().downgrade();
+        let server_fade = {
+            let cfg = motion::frame_cfg();
+            if cfg.enabled && cfg.server_switch_fade {
+                let p = motion::enter(
+                    motion::key(&("server-switch", guild.map(|g| g.id))),
+                    motion::Drive::Css(motion::css(
+                        f64::from(cfg.server_switch_ms),
+                        motion::Ease::EaseOut,
+                    )),
+                );
+                0.35 + 0.65 * p
+            } else {
+                1.
+            }
+        };
         div()
             .parity("sidebar")
+            .when(server_fade < 1., |sidebar| sidebar.opacity(server_fade))
             .relative()
             .w_full()
             .h_full()
@@ -20118,9 +20148,28 @@ impl Root {
             Some((probe, layer)) => (Some(probe), Some(layer)),
             None => (None, None),
         };
+        let edit_key = match source {
+            EditBox::Chat(message, _) => ("edit-box-chat", message.id),
+            EditBox::Scheduled(edit) => ("edit-box-sched", edit.id),
+        };
+        let edit_fade = {
+            let cfg = motion::frame_cfg();
+            if cfg.enabled {
+                motion::enter(
+                    motion::key(&edit_key),
+                    motion::Drive::Css(motion::css(
+                        f64::from(cfg.edit_fade_ms),
+                        motion::Ease::EaseOut,
+                    )),
+                )
+            } else {
+                1.
+            }
+        };
         div()
             .flex()
             .flex_col()
+            .when(edit_fade < 1., |el| el.opacity(edit_fade))
             .child(
                 // `channelTextArea_SY_P2T`: the content column plus its own 1px borders (frame channel/editing: 795
                 // wide in a 793 column).
@@ -22106,26 +22155,27 @@ impl Render for Root {
             motion::cached_system_preference(),
         ));
         let window_visible = memory_release::window_effectively_visible(window);
+        crate::diagnostics::record_frame(window_visible);
         motion::set_window_active(window.is_window_active());
         motion::set_window_visible(window_visible);
         self.sync_ddrt_memory_timer(window_visible, cx);
         dc_http::set_focused(window.is_window_active());
         self.video_note_window(window, cx);
         // Not in the pinned client: VoiceStats follows its own switch (`plugin_hooks/voice_stats.rs`).
-        self.voice_stats_observe(cx);
+        crate::diagnostics::measure("VoiceStats", "observe", || self.voice_stats_observe(cx));
         self.font_loader_ensure_registered(window);
         note_ui_letter_spacing(window);
-        self.themes_sync_runtime(window, cx);
+        crate::diagnostics::measure("CustomThemes", "sync", || self.themes_sync_runtime(window, cx));
         let frame_background = self.frame_background(window);
         #[cfg(target_os = "windows")]
         self.sync_glass_caption(window, cx);
         self.shiki_ensure_custom_theme();
-        self.rich_presence_ensure_poller(cx);
+        crate::diagnostics::measure("CustomRPC", "poll", || self.rich_presence_ensure_poller(cx));
         self.orbolay_ensure();
         dc_gateway::set_json_encoding(equi_tweaks_json_gateway());
         // Not in the pinned client: MuteChannelMentions keeps the read states' filter current
         // (`plugin_hooks/mute_channel_mentions.rs`).
-        self.mute_channel_mentions_sync();
+        crate::diagnostics::measure("MuteChannelMentions", "sync", || self.mute_channel_mentions_sync());
         self.streamer_apply(window);
         self.sync_window_title(window);
         motion::set_main_view(cx.entity_id());
@@ -22608,6 +22658,18 @@ impl Render for Root {
                 }
                 // A bound Alt combo (and its auto-repeat) stops here: handled, it never becomes `WM_SYSCHAR`.
                 if this.kb_window_keeps(keys, event.prefer_character_input) {
+                    cx.stop_propagation();
+                    return;
+                }
+                // Toggle native DDRT Developer Console (Ctrl+Shift+I).
+                if !event.is_held
+                    && (keys.modifiers.control || keys.modifiers.platform)
+                    && keys.modifiers.shift
+                    && !keys.modifiers.alt
+                    && keys.key.eq_ignore_ascii_case("i")
+                {
+                    dev_console::toggle();
+                    cx.notify();
                     cx.stop_propagation();
                     return;
                 }
@@ -23338,6 +23400,11 @@ impl Render for Root {
                     return;
                 }
                 // Module 113367's listener only records the time (the overdue notice ends); the key goes on.
+                if event.keystroke.key == "escape" && dev_console::close() {
+                    cx.notify();
+                    cx.stop_propagation();
+                    return;
+                }
                 if event.keystroke.key == "escape" && this.overdue_notice_escape() {
                     cx.notify();
                 }
@@ -23727,6 +23794,7 @@ impl Render for Root {
             .children(self.theme_preview_panel(cx))
             .children(self.custom_theme_panel(cx))
             .children(self.settings_layer(window, cx))
+            .children(self.dev_console_drawer(cx))
             .children(self.profile_editor_layer(window, cx))
             .children(self.profile_editor_picker_layer(window, cx))
             .children(self.profile_editor_styles_layer(window, cx))
@@ -24071,12 +24139,35 @@ impl Render for Root {
                                             }
                                         })
                                         .child(
-                                            div()
-                                                .flex()
-                                                .flex_col()
-                                                .flex_1()
-                                                .min_h(px(0.))
-                                                .parity("chat-content")
+                                            {
+                                                let channel_fade = {
+                                                    let cfg = motion::frame_cfg();
+                                                    if cfg.enabled && cfg.channel_switch_fade {
+                                                        let p = motion::enter(
+                                                            motion::key(&(
+                                                                "channel-switch",
+                                                                self.channel,
+                                                            )),
+                                                            motion::Drive::Css(motion::css(
+                                                                f64::from(cfg.channel_switch_ms),
+                                                                motion::Ease::EaseOut,
+                                                            )),
+                                                        );
+                                                        0.35 + 0.65 * p
+                                                    } else {
+                                                        1.
+                                                    }
+                                                };
+                                                div()
+                                                    .flex()
+                                                    .flex_col()
+                                                    .flex_1()
+                                                    .min_h(px(0.))
+                                                    .parity("chat-content")
+                                                    .when(channel_fade < 1., |chat| {
+                                                        chat.opacity(channel_fade)
+                                                    })
+                                            }
                                                 .when(layout.is_none(), |chat| {
                                                     let bg = theme_chat_card()
                                                         .and_then(|_| theme_chat_bg())

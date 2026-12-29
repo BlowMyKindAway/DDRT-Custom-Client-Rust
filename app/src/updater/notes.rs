@@ -69,11 +69,13 @@ pub fn bundled_highlights(running: &Version) -> Option<(String, Vec<String>)> {
     Some((
         "Highlights in 0.7.0".to_owned(),
         vec![
-            "113 bundled DDT themes with swatch search, category filters, and automatic wallpaper contrast protection."
+            "113 bundled DDT themes with swatch search, category filters, palette bridging, and wallpaper contrast protection."
+                .to_owned(),
+            "Native Client Diagnostics profiler, dockable Developer Console (Ctrl+Shift+I), and 74-setting Rust Animations engine."
                 .to_owned(),
             "Six native Rust plugins wired: FakeMuteAndDeafen, DDTQuestAutomator, SilentDelete, SilentEdit, LarpCord, and OSINTToolkit."
                 .to_owned(),
-            "Ed25519-signed release verification and one-time settings migration from legacy gravecord folders into %LOCALAPPDATA%\\ddrt."
+            "Ed25519-signed release verification with automatic one-time profile migration into %LOCALAPPDATA%\\ddrt."
                 .to_owned(),
         ],
     ))

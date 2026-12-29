@@ -108,9 +108,17 @@ pub fn switch_background(state: f64, off: Rgba, active: Rgba, on: Rgba) -> Rgba 
     interpolate_color(state, &COLOR_RANGE, &[off, off, active, on])
 }
 
-/// The switch's `state` for the switch named `id`, run over 300 ms (200 reduced), linear.
+/// The switch's `state` for the switch named `id`, run over configured switch duration (stock: 300 ms, 200 reduced), linear.
 pub fn switch_state(id: &str, on: bool, reduced: bool) -> f64 {
-    let spec: Css = css(if reduced { 200. } else { 300. }, Ease::Linear);
+    let cfg = super::frame_cfg();
+    let ms = if !cfg.enabled || !cfg.switch_spring_enabled {
+        0.
+    } else if reduced {
+        cfg.scale_ms(f64::from(cfg.switch_thumb_ms) * (2. / 3.))
+    } else {
+        cfg.scale_ms(f64::from(cfg.switch_thumb_ms))
+    };
+    let spec: Css = css(ms, Ease::Linear);
     f64::from(value(key(&("switch", id)), if on { 1. } else { 0. }, spec))
 }
 

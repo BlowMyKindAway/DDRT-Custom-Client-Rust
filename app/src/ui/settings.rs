@@ -11,6 +11,7 @@ pub(in crate::ui) use account_dialogs::USERNAME_KEY as ACCOUNT_USERNAME_KEY;
 pub(in crate::ui) use account_panels::LOGOUT_KEY as SESSIONS_LOGOUT_KEY;
 pub(in crate::ui) use mfa::{CREDENTIALS_KEY as MFA_CREDENTIALS_KEY, MFA_KEY};
 mod actions;
+mod animations;
 mod appearance;
 pub(in crate::ui) mod billing;
 pub(in crate::ui) mod client_theme;
@@ -22,6 +23,7 @@ mod connections;
 mod content_filters;
 mod controls;
 mod custom_theme;
+mod diagnostics;
 pub(in crate::ui) mod footer;
 pub(in crate::ui) mod gift_inventory_page;
 pub(in crate::ui) mod gift_redeem;
@@ -120,6 +122,9 @@ pub(super) enum Page {
     Plugins,
     Themes,
     BackupRestore,
+    Diagnostics,
+    Animations,
+    Console,
 }
 
 /// Every page that is drawn from the generated rows.
@@ -158,6 +163,9 @@ impl Entry {
         match self.page {
             Page::Themes => "themes",
             Page::BackupRestore => "backup-restore",
+            Page::Diagnostics => "client-diagnostics",
+            Page::Animations => "animations",
+            Page::Console => "console",
             _ => self.icon,
         }
     }
@@ -264,7 +272,10 @@ const DDRT_SECTION: (Option<&str>, &[Entry]) = (
         entry(Page::Ddrt, "DDRT", "ddrt"),
         entry(Page::Plugins, "Plugins", "plugins"),
         entry(Page::Themes, "Themes", "appearance"),
+        entry(Page::Animations, "Animations", "accessibility"),
         entry(Page::BackupRestore, "Backup & Restore", "developer"),
+        entry(Page::Diagnostics, "Client Diagnostics", "activity_privacy"),
+        entry(Page::Console, "Console", "system"),
     ],
 );
 
@@ -3017,6 +3028,9 @@ impl Root {
                 },
                 Page::Themes => self.themes_page(panel_width, cx),
                 Page::BackupRestore => self.backup_page(cx),
+                Page::Diagnostics => self.diagnostics_page(cx),
+                Page::Animations => self.animations_page(cx),
+                Page::Console => self.dev_console_page(cx),
                 page => {
                     let mut els: Vec<AnyElement> = pages::nodes(page)
                         .iter()
@@ -3926,18 +3940,32 @@ mod scroll_tests {
     }
 
     #[test]
-    fn ddrt_section_has_three_entries() {
+    fn ddrt_section_has_all_entries() {
         assert_eq!(DDRT_SECTION.0, Some("DDRT Settings"));
         let labels: Vec<&str> = DDRT_SECTION.1.iter().map(|e| e.label).collect();
         let pages: Vec<Page> = DDRT_SECTION.1.iter().map(|e| e.page).collect();
-        assert_eq!(labels, vec!["DDRT", "Plugins", "Themes", "Backup & Restore"]);
+        assert_eq!(
+            labels,
+            vec![
+                "DDRT",
+                "Plugins",
+                "Themes",
+                "Animations",
+                "Backup & Restore",
+                "Client Diagnostics",
+                "Console",
+            ]
+        );
         assert_eq!(
             pages,
             vec![
                 Page::Ddrt,
                 Page::Plugins,
                 Page::Themes,
-                Page::BackupRestore
+                Page::Animations,
+                Page::BackupRestore,
+                Page::Diagnostics,
+                Page::Console,
             ]
         );
     }

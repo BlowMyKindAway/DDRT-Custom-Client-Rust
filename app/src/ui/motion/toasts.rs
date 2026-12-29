@@ -50,7 +50,11 @@ pub fn pose(progress: f32, reduced: bool) -> (f32, f32) {
 }
 
 fn linear(elapsed: f64) -> f32 {
-    (elapsed / DURATION_MS).clamp(0., 1.) as f32
+    let dur = super::frame_cfg().scale_ms(f64::from(super::frame_cfg().toast_slide_ms));
+    if dur <= 0. {
+        return 1.;
+    }
+    (elapsed / dur).clamp(0., 1.) as f32
 }
 
 /// The toasts to draw this frame, the leaving one first, from the toast that is wanted (its message, kind and
@@ -93,11 +97,12 @@ pub fn frames(current: Option<(&str, bool, Instant)>) -> Vec<Drawn> {
             let (opacity, offset) = pose(linear(now - since - delay), reduced);
             out.push((held.message, held.success, opacity, offset));
         }
+        let dur = super::frame_cfg().scale_ms(f64::from(super::frame_cfg().toast_slide_ms));
         let moving = state.leaving.is_some()
             || state
                 .entry
                 .as_ref()
-                .is_some_and(|(_, since, delay)| now - since - delay < DURATION_MS);
+                .is_some_and(|(_, since, delay)| now - since - delay < dur);
         if moving {
             super::keep_animating();
         }

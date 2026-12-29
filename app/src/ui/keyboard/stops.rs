@@ -48,7 +48,7 @@ impl super::State {
 
 /// The ring of a control the builders make without a `Root`: a 4px `box-shadow` while it has focus in keyboard mode.
 pub(in crate::ui) fn ring_when_focused<E: InteractiveElement>(element: E) -> E {
-    if keyboard_mode_on() {
+    if keyboard_mode_on() && crate::ui::motion::frame_cfg().focus_ring_enabled {
         element.focus(|style| style.shadow(ring_shadow()))
     } else {
         element
@@ -293,7 +293,7 @@ fn ring_shadow() -> Vec<BoxShadow> {
 /// The ring of a control that has nothing behind it and no `Root` to ask about focus: an inset frame of the same
 /// width inside its box, which a shadow-less control can show without a fill.
 pub(in crate::ui) fn inset_ring_when_focused<E: InteractiveElement>(element: E) -> E {
-    if keyboard_mode_on() {
+    if keyboard_mode_on() && crate::ui::motion::frame_cfg().focus_ring_enabled {
         element.focus(|style| {
             style.shadow(vec![BoxShadow {
                 color: rgba(RING).into(),
@@ -311,6 +311,22 @@ pub(in crate::ui) fn inset_ring_when_focused<E: InteractiveElement>(element: E) 
 /// A ring drawn as a frame around the control, for a control with nothing behind it: 4px wide, outside the control's
 /// own box, with the corner radius the control has plus the ring's width.
 pub(in crate::ui) fn hollow_ring(radius: f32) -> impl gpui::IntoElement {
+    let cfg = crate::ui::motion::frame_cfg();
+    let alpha = if !cfg.focus_ring_enabled {
+        0.
+    } else if cfg.enabled {
+        crate::ui::motion::enter(
+            crate::ui::motion::key(&("focus-ring", radius.to_bits())),
+            crate::ui::motion::Drive::Css(crate::ui::motion::css(
+                f64::from(cfg.focus_ring_ms),
+                crate::ui::motion::Ease::EaseOut,
+            )),
+        )
+    } else {
+        1.
+    };
+    let mut ring_color = gpui::Hsla::from(rgba(RING));
+    ring_color.a *= alpha;
     gpui::div()
         .absolute()
         .left(px(-RING_WIDTH))
@@ -319,7 +335,7 @@ pub(in crate::ui) fn hollow_ring(radius: f32) -> impl gpui::IntoElement {
         .bottom(px(-RING_WIDTH))
         .rounded(px(radius + RING_WIDTH))
         .border(px(RING_WIDTH))
-        .border_color(rgba(RING))
+        .border_color(ring_color)
 }
 
 /// Makes `element` tracked by `handle`, in the tab order only while `current`, with no ring of its own (a message

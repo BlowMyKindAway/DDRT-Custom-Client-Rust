@@ -584,7 +584,7 @@ impl Root {
                                                     .child(subtitle),
                                             ),
                                     )
-                                    .child(subtle("discord developer rusttool \u{00b7} Native Rust desktop client")),
+                                    .child(subtle("Discord Developer Rust Tool \u{00b7} Native Rust desktop client")),
                             ),
                     )
                     .child(action_btn),
@@ -993,6 +993,58 @@ impl Root {
             ))
             .into_any_element();
 
+        let copy_diagnostics_btn = self
+            .settings_stop(
+                div()
+                    .id("ddrt-open-diagnostics-press")
+                    .flex_none()
+                    .rounded(px(8.))
+                    .child(button(
+                        "ddrt-open-diagnostics",
+                        "Open Diagnostics",
+                        ButtonKind::Secondary,
+                    )),
+                "ddrt-open-diagnostics",
+                8.,
+                cx,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.open_settings_page("client-diagnostics", cx);
+            }))
+            .into_any_element();
+
+        let diagnostics_row = row(
+            "Client diagnostics",
+            "Inspect per-plugin timing, frame cadence, memory trend, and blocking spans.",
+            vec![copy_diagnostics_btn],
+        );
+
+        let console_btn = self
+            .settings_stop(
+                div()
+                    .id("ddrt-open-console-press")
+                    .flex_none()
+                    .rounded(px(8.))
+                    .child(button(
+                        "ddrt-open-console",
+                        "Open Console",
+                        ButtonKind::Secondary,
+                    )),
+                "ddrt-open-console",
+                8.,
+                cx,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.open_settings_page("console", cx);
+            }))
+            .into_any_element();
+
+        let console_row = row(
+            "Developer console",
+            "Live redacted log stream and diagnostic commands (Ctrl+Shift+I).",
+            vec![console_btn],
+        );
+
         sections.push(div().h(px(20.)).into_any_element());
         sections.push(
             div()
@@ -1006,6 +1058,10 @@ impl Root {
                         .child(channel_row)
                         .child(div().h(px(1.)).bg(color("--border-subtle")))
                         .child(crash_row)
+                        .child(div().h(px(1.)).bg(color("--border-subtle")))
+                        .child(diagnostics_row)
+                        .child(div().h(px(1.)).bg(color("--border-subtle")))
+                        .child(console_row)
                         .child(div().h(px(1.)).bg(color("--border-subtle")))
                         .child(report_row),
                 )
@@ -1029,7 +1085,7 @@ impl Root {
             .into_any_element();
 
         let server_row = row(
-            "\u{1d51b}\u{1d52d}\u{1d529}\u{1d52c}\u{1d526}\u{1d531}\u{1d50b}\u{1d532}\u{1d51f}",
+            "XploitHub",
             "Community support, release notifications, and nightly announcements.",
             vec![server_btn],
         );

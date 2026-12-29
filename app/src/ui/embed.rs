@@ -4,6 +4,7 @@
 //! `design/dom/channel/text-darker-cozy.json` (a GitHub article embed).
 
 use super::embed_layout::{self, Media};
+use super::motion::Transitions as _;
 use super::tooltip::{Side, Tip};
 use super::{Root, color, hsla, icon, rgba};
 use crate::parity::Parity;
@@ -906,11 +907,24 @@ impl Root {
             }
         }
         (!cards.is_empty()).then(|| {
+            let cfg = super::motion::frame_cfg();
+            let reveal = if cfg.enabled {
+                super::motion::enter(
+                    super::motion::key(&("embed-reveal", message.id)),
+                    super::motion::Drive::Css(super::motion::css(
+                        f64::from(cfg.embed_reveal_ms),
+                        super::motion::Ease::EaseOut,
+                    )),
+                )
+            } else {
+                1.
+            };
             div()
                 .parity("embeds")
                 .flex()
                 .flex_col()
                 .gap(px(4.))
+                .when(reveal < 1., |d| d.opacity(reveal))
                 .children(cards)
                 .into_any_element()
         })
@@ -985,6 +999,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let label = dc_intl::t!("F+x38C").to_uppercase();
+        let spoiler_ms = f64::from(super::motion::frame_cfg().spoiler_reveal_ms);
         div()
             .id(SharedString::from(format!("{group}-spoiler-overlay")))
             .parity("embed-spoiler-overlay")
@@ -996,6 +1011,10 @@ impl Root {
             .flex()
             .items_center()
             .justify_center()
+            .transition(
+                super::motion::Props::BACKGROUND_COLOR,
+                super::motion::css(spoiler_ms, super::motion::Ease::EaseOut),
+            )
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |_, _, _, cx| {
                 set_embed_revealed(message_id, index, true);

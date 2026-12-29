@@ -34,12 +34,18 @@ fn pressed(button: &str) -> bool {
 /// The scale of the icon of a hover bar button this frame: 1 at rest, `1.1` while the pointer is over the button
 /// (`:hover`), 1 again while it is pressed (`:active`), all under the same 0.4 s transition.
 pub(in crate::ui) fn icon_scale(button: &str) -> f32 {
+    let cfg = super::frame_cfg();
     let target = if hovered(hover_key(button)) && !pressed(button) {
         1.1
     } else {
         1.
     };
-    value(key(&("hover-bar-scale", button)), target, ICON)
+    let spec = if cfg.enabled && cfg.hover_bar_enabled {
+        Css::new(cfg.scale_ms(f64::from(cfg.hover_bar_ms)), Ease::Bezier(0.16, 1., 0.3, 1.)).full_motion()
+    } else {
+        Css::new(0., Ease::Linear)
+    };
+    value(key(&("hover-bar-scale", button)), target, spec)
 }
 
 /// Tracks the press of a hover bar button; an absolute overlay that lets every event through.
@@ -141,9 +147,11 @@ pub const SPEAKING: Css = Css::new(50., Ease::EaseOut);
 
 /// The widths in px of the inner ring (`r`) and of the base-lower ring (`a`) at this frame, for one participant.
 pub fn speaking_rings(who: u64, speaking: bool) -> (f32, f32) {
+    let cfg = super::frame_cfg();
     let target = if speaking { 1. } else { 0. };
-    let t = if window_active() {
-        value(key(&("speaking", who)), target, SPEAKING)
+    let t = if window_active() && cfg.enabled && cfg.voice_ring_enabled {
+        let spec = Css::new(cfg.scale_ms(f64::from(cfg.voice_ring_ms)), Ease::EaseOut);
+        value(key(&("speaking", who)), target, spec)
     } else {
         target
     };

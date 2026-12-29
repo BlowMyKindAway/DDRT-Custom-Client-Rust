@@ -10,6 +10,7 @@ mod clipboard_image;
 #[cfg(windows)]
 mod clips_capture;
 mod deep_link;
+mod diagnostics;
 mod editor;
 mod editor_atoms;
 mod emoji_font;

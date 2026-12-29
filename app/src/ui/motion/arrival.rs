@@ -196,8 +196,20 @@ pub fn is_arriving(message: Id) -> bool {
 /// The progress of the row of `message` this frame, from 0 to 1 and eased, or `None` when the row is not arriving.
 /// A finished run is forgotten, so the row is drawn plain from then on.
 pub fn progress(message: Id) -> Option<f32> {
+    let cfg = super::frame_cfg();
+    if !cfg.enabled || !cfg.message_enter_enabled {
+        let now = super::now();
+        with(|arrivals| {
+            if let Some(arrival) = arrivals.by_message.remove(&message) {
+                arrivals.heights.remove(&arrival.key);
+                arrivals.confirmed.insert(message, now);
+            }
+        });
+        return None;
+    }
     let arrival = with(|arrivals| arrivals.by_message.get(&message).copied())?;
-    let t = value_from(arrival.key, 0., 1., ARRIVAL);
+    let arrival_css = Css::new(cfg.scale_ms(f64::from(cfg.message_enter_ms)), Ease::EaseInOut).full_motion();
+    let t = value_from(arrival.key, 0., 1., arrival_css);
     if t >= 1. {
         let now = super::now();
         with(|arrivals| {
@@ -231,6 +243,7 @@ pub fn wrap(message: Id, t: f32, row: AnyElement) -> AnyElement {
     };
     let natural = with(|arrivals| arrivals.heights.get(&arrival_key).copied());
     let (_, opacity) = pose(t);
+    let shift_y = super::frame_cfg().message_enter_offset_px * (1. - t.clamp(0., 1.));
     div()
         .w_full()
         .flex()
@@ -241,6 +254,7 @@ pub fn wrap(message: Id, t: f32, row: AnyElement) -> AnyElement {
                 .relative()
                 .w_full()
                 .flex_none()
+                .top(px(shift_y))
                 .opacity(opacity)
                 .child(row)
                 .child(

@@ -14,11 +14,10 @@ use gpui::{AnyElement, Context, ListOffset, Window, div, prelude::*, px};
 
 /// `ts`: the flash wrapper keeps `data-flash` for this long.
 const FLASH_MS: f64 = 2000.;
-/// `.full-motion .flash_EajVQV`: the background and the overlay fade out over this.
-const FADE_OUT: motion::Css = motion::Css::new(600., motion::Ease::Ease).full_motion();
 /// `.full-motion .flash_EajVQV[data-flash=true]`: they fade in over this.
 const FADE_IN: motion::Css = motion::Css::new(200., motion::Ease::Ease).full_motion();
 /// `flashPulse_EajVQV`: `.6s ease-in-out`, opacity 1 at 0, 40, 80 and 100 percent and 0 at 20 and 60.
+#[cfg(test)]
 const PULSE_MS: f64 = 600.;
 const PULSE: [(f32, f32); 6] = [
     (0., 1.),
@@ -343,10 +342,15 @@ pub(super) fn middle_offset(viewport: f32, row: f32, padding: f32) -> f32 {
 /// The flash of a message at `elapsed` ms: how opaque the background is and the overlay, and where the pulse is.
 /// `None` once it has faded out.
 pub(super) fn flash_at(elapsed: f64) -> Option<(bool, f64)> {
+    let cfg = motion::frame_cfg();
+    if !cfg.reply_highlight_enabled {
+        return None;
+    }
+    let fade_ms = f64::from(cfg.reply_highlight_ms);
     if elapsed < 0. {
         return Some((true, 0.));
     }
-    if elapsed >= FLASH_MS + FADE_OUT.duration_ms {
+    if elapsed >= FLASH_MS + fade_ms {
         return None;
     }
     Some((elapsed < FLASH_MS, elapsed))
@@ -354,10 +358,15 @@ pub(super) fn flash_at(elapsed: f64) -> Option<(bool, f64)> {
 
 /// The overlay's opacity from the pulse animation, `None` outside it.
 pub(super) fn pulse_opacity(elapsed: f64) -> Option<f32> {
+    let cfg = motion::frame_cfg();
+    if !cfg.reply_highlight_enabled {
+        return None;
+    }
+    let pulse_ms = f64::from(cfg.reply_highlight_ms).max(1.);
     let into = elapsed - PULSE_DELAY_MS;
-    (0. ..PULSE_MS)
+    (0. ..pulse_ms)
         .contains(&into)
-        .then(|| motion::keyframes(&PULSE, motion::Ease::EaseInOut, (into / PULSE_MS) as f32))
+        .then(|| motion::keyframes(&PULSE, motion::Ease::EaseInOut, (into / pulse_ms) as f32))
 }
 
 impl Root {
@@ -1537,9 +1546,14 @@ impl Root {
         let Some((on, _)) = flash_at(elapsed) else {
             return Vec::new();
         };
+        let cfg = motion::frame_cfg();
+        if !cfg.reply_highlight_enabled {
+            return Vec::new();
+        }
         motion::keep_animating();
         let key = motion::key(&("flash", flash.channel, flash.message, flash.sequence));
-        let css = if on { FADE_IN } else { FADE_OUT };
+        let fade_out = motion::Css::new(f64::from(cfg.reply_highlight_ms), motion::Ease::Ease).full_motion();
+        let css = if on { FADE_IN } else { fade_out };
         let level = motion::value_from(key, 0., if on { 1. } else { 0. }, css);
         let tint = super::message_background("--message-highlight-background-default");
         let pulse = if motion::reduced() {

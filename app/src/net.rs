@@ -5245,7 +5245,7 @@ pub async fn run(token: Token, updates: mpsc::UnboundedSender<Update>, requests:
                         }
                         Err(error) => {
                             warn!("plugin fetch bytes failed: {error}");
-                            json!({"ok": false})
+                            json!({"ok": false, "error": error.to_string()})
                         }
                     };
                     let _ = updates.send(Update::Fetched { key, body });

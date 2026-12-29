@@ -145,6 +145,11 @@ impl PeakSpring {
         } else {
             (0.001 * delta.abs()).min(1.)
         };
+        let cfg = super::frame_cfg();
+        let time_scale = (290.0 / f64::from(cfg.member_list_slide_ms.max(40.0)))
+            * f64::from(cfg.speed_multiplier.max(0.25));
+        let eff_tension = SPRING.tension * time_scale * time_scale;
+        let eff_friction = SPRING.friction * time_scale;
         let rest_velocity = precision / 10.;
         while steps > 0. && !self.done {
             let chunk = steps.min(FRAME_CAP_MS);
@@ -155,8 +160,8 @@ impl PeakSpring {
                     self.snap(self.to, self.stepped_to);
                     return;
                 }
-                let acc = (-(1e-6 * SPRING.tension) * (self.position - self.to)
-                    - (0.001 * SPRING.friction) * self.velocity)
+                let acc = (-(1e-6 * eff_tension) * (self.position - self.to)
+                    - (0.001 * eff_friction) * self.velocity)
                     / SPRING.mass;
                 self.velocity += acc;
                 self.position += self.velocity;
@@ -254,7 +259,7 @@ pub fn snap(slot: Slot, shown: bool, full_width: f32) {
 /// `full_width`. Returns `None` once hidden and settled.
 pub fn step(slot: Slot, shown: bool, full_width: f32) -> Option<Frame> {
     let now = super::now();
-    let instant = super::reduced() || !super::window_active();
+    let instant = super::reduced() || !super::window_active() || !super::frame_cfg().enabled;
     let target = if shown { 1. } else { 0. };
 
     STORE.with(|store| {

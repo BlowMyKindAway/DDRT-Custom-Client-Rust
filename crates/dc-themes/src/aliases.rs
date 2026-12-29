@@ -199,6 +199,52 @@ const LEGACY_TO_MODERN: &[(&str, &[&str])] = &[
             "--control-primary-background-default",
         ],
     ),
+    (
+        "--accent",
+        &[
+            "--background-brand",
+            "--brand-500",
+            "--control-primary-background-default",
+            "--text-brand",
+        ],
+    ),
+    (
+        "--accentcolor",
+        &[
+            "--background-brand",
+            "--brand-500",
+            "--control-primary-background-default",
+            "--text-brand",
+        ],
+    ),
+    (
+        "--background-solid",
+        &["--background-base-low", "--chat-background-default"],
+    ),
+    (
+        "--background-solid-dark",
+        &["--background-base-lower", "--channel-background-default"],
+    ),
+    (
+        "--background-solid-darker",
+        &["--background-base-lowest", "--app-frame-background"],
+    ),
+    (
+        "--darkplus-bg",
+        &["--background-base-low", "--chat-background-default"],
+    ),
+    (
+        "--darkplus-sec",
+        &["--background-base-lower", "--channel-background-default"],
+    ),
+    (
+        "--primary-color",
+        &["--background-base-low", "--chat-background-default"],
+    ),
+    (
+        "--secondary-color",
+        &["--background-base-lower", "--channel-background-default"],
+    ),
 ];
 
 /// Applies legacy-to-modern token aliases and derives missing brand hover/active shades

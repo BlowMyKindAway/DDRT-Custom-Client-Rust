@@ -535,7 +535,8 @@ pub fn step_bar(message: Id, current: &[(&Reaction, bool)]) -> Option<BarFrame> 
             };
 
             // Step emoji pop (`PopState`).
-            let (emoji_scale, emoji_opacity, pop_moving) = if pill.pop_gen == 0 || !focused {
+            let cfg = super::frame_cfg();
+            let (emoji_scale, emoji_opacity, pop_moving) = if pill.pop_gen == 0 || !focused || !cfg.enabled || !cfg.reaction_pop_enabled {
                 pill.pop_scale.snap(1., now);
                 pill.pop_fade = ScalarTween::done_at(1.);
                 (1., 1., false)
@@ -544,7 +545,13 @@ pub fn step_bar(message: Id, current: &[(&Reaction, bool)]) -> Option<BarFrame> 
                 (1., op.clamp(0., 1.), !pill.pop_fade.is_done())
             } else {
                 pill.pop_scale.step_to(now);
-                let sc = pill.pop_scale.position() as f32;
+                let raw = pill.pop_scale.position() as f32;
+                let extra = (cfg.reaction_pop_scale - 1.0).max(0.0);
+                let sc = if raw < 1.0 {
+                    raw
+                } else {
+                    1.0 + (raw - 1.0) * (1.0 + extra * 2.0)
+                };
                 let op = if pill.pop_new_pill {
                     pill.pop_fade.sample(now) as f32
                 } else {

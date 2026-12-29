@@ -91,10 +91,12 @@ impl WheelGlide {
         let elapsed = now.saturating_duration_since(self.last_tick.unwrap_or(now));
         let dt_ms = (elapsed.as_secs_f64() * 1000.0).clamp(MIN_STEP_MS, MAX_STEP_MS);
         self.last_tick = Some(now);
+        let cfg = motion::frame_cfg();
+        let tau = f64::from(cfg.scroll_wheel_ms.max(10.0)) / f64::from(cfg.speed_multiplier.max(0.25));
         let fraction = if reduced {
             1.0
         } else {
-            1.0 - (-dt_ms / TAU_MS).exp()
+            1.0 - (-dt_ms / tau).exp()
         };
         let take_x = take_axis(&mut self.rem_x, fraction, reduced);
         let take_y = take_axis(&mut self.rem_y, fraction, reduced);
@@ -192,7 +194,9 @@ fn schedule_tick(shared: Shared, window: &Window) {
             state.scheduled = false;
             let step = state.step(
                 Instant::now(),
-                motion::reduced() || INSTANT.with(Cell::get),
+                motion::reduced()
+                    || INSTANT.with(Cell::get)
+                    || !motion::frame_cfg().scroll_wheel_smoothing,
             );
             if step.is_some() {
                 state.sending = true;

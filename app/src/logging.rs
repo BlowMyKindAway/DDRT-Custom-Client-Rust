@@ -8,16 +8,181 @@
 //! file, so no query string, fragment or user name and password of an address reaches one. DDRT's own log lines
 //! print no request or response header.
 
+use std::collections::VecDeque;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tracing::Level;
 use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{Layer, filter::filter_fn, fmt};
+
+/// Max entries retained in the in-app Developer Console ring buffer.
+pub const CONSOLE_CAP: usize = 2000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ConsoleLevel {
+    Debug = 1,
+    Info = 2,
+    Warn = 3,
+    Error = 4,
+}
+
+impl ConsoleLevel {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Debug => "DEBUG",
+            Self::Info => "INFO",
+            Self::Warn => "WARN",
+            Self::Error => "ERROR",
+        }
+    }
+
+    fn from_tracing(level: &Level) -> Self {
+        match *level {
+            Level::ERROR => Self::Error,
+            Level::WARN => Self::Warn,
+            Level::INFO => Self::Info,
+            Level::DEBUG | Level::TRACE => Self::Debug,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct ConsoleEntry {
+    pub seq: u64,
+    pub time_ms: u64,
+    pub level: ConsoleLevel,
+    pub target: String,
+    pub message: String,
+}
+
+static CONSOLE_DEBUG: AtomicBool = AtomicBool::new(false);
+static CONSOLE_SEQ: AtomicU64 = AtomicU64::new(1);
+static CONSOLE_BUF: Mutex<VecDeque<ConsoleEntry>> = Mutex::new(VecDeque::new());
+
+struct ConsoleVisitor {
+    message: String,
+    fields: Vec<String>,
+}
+
+impl ConsoleVisitor {
+    fn new() -> Self {
+        Self {
+            message: String::new(),
+            fields: Vec::new(),
+        }
+    }
+
+    fn finish(self) -> String {
+        if self.fields.is_empty() {
+            self.message
+        } else if self.message.is_empty() {
+            self.fields.join(" ")
+        } else {
+            format!("{} {}", self.message, self.fields.join(" "))
+        }
+    }
+}
+
+impl tracing::field::Visit for ConsoleVisitor {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.message = format!("{value:?}");
+        } else {
+            self.fields.push(format!("{}={value:?}", field.name()));
+        }
+    }
+
+    fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+        if field.name() == "message" {
+            self.message = value.to_owned();
+        } else {
+            self.fields.push(format!("{}={value}", field.name()));
+        }
+    }
+}
+
+struct ConsoleLayer;
+
+impl<S: tracing::Subscriber> Layer<S> for ConsoleLayer {
+    fn on_event(
+        &self,
+        event: &tracing::Event<'_>,
+        _ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        let meta = event.metadata();
+        let level = ConsoleLevel::from_tracing(meta.level());
+        if level == ConsoleLevel::Debug && !CONSOLE_DEBUG.load(Ordering::Relaxed) {
+            return;
+        }
+        if !ours(meta.target()) && level < ConsoleLevel::Warn {
+            return;
+        }
+        let mut visitor = ConsoleVisitor::new();
+        event.record(&mut visitor);
+        let raw = visitor.finish();
+        let message = dc_http::redact::text(&raw).into_owned();
+        push_console_entry(level, meta.target(), message);
+    }
+}
+
+pub fn push_console_entry(level: ConsoleLevel, target: &str, message: String) {
+    let time_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64);
+    let seq = CONSOLE_SEQ.fetch_add(1, Ordering::Relaxed);
+    if let Ok(mut buf) = CONSOLE_BUF.lock() {
+        if buf.len() >= CONSOLE_CAP {
+            buf.pop_front();
+        }
+        buf.push_back(ConsoleEntry {
+            seq,
+            time_ms,
+            level,
+            target: target.to_owned(),
+            message,
+        });
+    }
+}
+
+pub fn console_entries(min_level: Option<ConsoleLevel>, search: &str) -> Vec<ConsoleEntry> {
+    let query = search.trim().to_ascii_lowercase();
+    let Ok(buf) = CONSOLE_BUF.lock() else {
+        return Vec::new();
+    };
+    buf.iter()
+        .filter(|e| min_level.is_none_or(|min| e.level >= min))
+        .filter(|e| {
+            query.is_empty()
+                || e.message.to_ascii_lowercase().contains(&query)
+                || e.target.to_ascii_lowercase().contains(&query)
+        })
+        .cloned()
+        .collect()
+}
+
+pub fn console_clear() {
+    if let Ok(mut buf) = CONSOLE_BUF.lock() {
+        buf.clear();
+    }
+}
+
+pub fn console_set_debug(enabled: bool) {
+    CONSOLE_DEBUG.store(enabled, Ordering::Release);
+    tracing::callsite::rebuild_interest_cache();
+}
+
+pub fn console_debug_enabled() -> bool {
+    CONSOLE_DEBUG.load(Ordering::Acquire)
+}
+
+pub fn console_count() -> usize {
+    CONSOLE_BUF.lock().map_or(0, |b| b.len())
+}
 
 /// How many log files the voice folder keeps (the newest).
 pub const KEEP_FILES: usize = 5;
@@ -317,6 +482,7 @@ pub fn init(command_line: Option<File>) {
                     && ours(meta.target())))
     });
     let _ = tracing_subscriber::registry()
+        .with(ConsoleLayer)
         .with(
             fmt::layer()
                 .with_writer(Writer)

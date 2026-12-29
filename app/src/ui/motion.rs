@@ -860,13 +860,37 @@ pub fn key<H: Hash + ?Sized>(value: &H) -> u64 {
     hasher.finish()
 }
 
+thread_local! {
+    static FRAME_CFG: RefCell<crate::ui::motion_config::MotionConfig> =
+        RefCell::new(crate::ui::motion_config::MotionConfig::default());
+}
+
+pub(in crate::ui) fn frame_cfg() -> crate::ui::motion_config::MotionConfig {
+    FRAME_CFG.with(|c| c.borrow().clone())
+}
+
+fn apply_ease_override(ease: Ease, pref: crate::ui::motion_config::MotionEase) -> Ease {
+    use crate::ui::motion_config::MotionEase;
+    match pref {
+        MotionEase::Default => ease,
+        MotionEase::EaseOut => Ease::EaseOut,
+        MotionEase::OutQuad => Ease::OutQuad,
+        MotionEase::OutCubic => Ease::Bezier(0.33, 1.0, 0.68, 1.0),
+        MotionEase::EaseInOut => Ease::EaseInOut,
+        MotionEase::Linear => Ease::Linear,
+    }
+}
+
 /// Called at the top of the root's render: fixes the time of this frame, applies the reduced-motion decision and
 /// forgets finished values nobody read in the previous frame.
 pub fn begin_frame(reduced: bool) {
+    let cfg = crate::ui::motion_config::get();
+    FRAME_CFG.with(|slot| *slot.borrow_mut() = cfg.clone());
+    let effective_reduced = !cfg.enabled || (cfg.respect_os_reduced && reduced);
     with(|motion| {
         let now = motion.clock();
         motion.frame_now = Some(now);
-        motion.reduced = motion.reduced_override.unwrap_or(reduced);
+        motion.reduced = motion.reduced_override.unwrap_or(effective_reduced);
         motion.frame += 1;
         motion.active = false;
         let frame = motion.frame;
@@ -938,12 +962,24 @@ pub fn is_active() -> bool {
 /// The value for `target` under a CSS transition, starting at `initial` the first time the key is seen. Every
 /// later change of the target starts from the value that is on screen.
 pub fn animate_from(key: u64, initial: V4, target: V4, css: Css) -> V4 {
+    let cfg = frame_cfg();
+    let ease = apply_ease_override(css.ease, cfg.default_easing);
+    let win_active = window_active();
     with(|motion| {
         let now = motion.now();
         let frame = motion.frame;
-        let snap = motion.reduced && css.gate == Gate::FullMotion;
-        let duration = if snap { 0. } else { css.duration_ms };
-        let delay = if snap { 0. } else { css.delay_ms };
+        let snap = motion.reduced && css.gate == Gate::FullMotion
+            || (cfg.inactive_window_freeze && !win_active);
+        let duration = if snap {
+            0.
+        } else {
+            cfg.scale_ms(css.duration_ms)
+        };
+        let delay = if snap {
+            0.
+        } else {
+            css.delay_ms + f64::from(cfg.global_delay_ms)
+        };
         let entry = motion.tweens.get(&key).copied();
         let mut tween = match entry {
             None => Tween {
@@ -952,7 +988,7 @@ pub fn animate_from(key: u64, initial: V4, target: V4, css: Css) -> V4 {
                 start: now + delay,
                 // Nothing to run when the first value is the target.
                 duration: if initial == target { 0. } else { duration },
-                ease: css.ease,
+                ease,
                 factor: 1.,
                 touched: frame,
             },
@@ -962,7 +998,7 @@ pub fn animate_from(key: u64, initial: V4, target: V4, css: Css) -> V4 {
                     let current = tween.at(now);
                     let running = !tween.finished(now) && now >= tween.start;
                     let (mut run_duration, mut factor) = (duration, 1.);
-                    if running && tween.from == target {
+                    if running && tween.from == target && cfg.reverse_shortcuts {
                         // A reversal: the new run is only as long as the way back (CSS Transitions 1, 3.1).
                         let eased = tween.ease.apply(tween.progress(now));
                         factor = (eased * tween.factor + (1. - tween.factor))
@@ -975,7 +1011,7 @@ pub fn animate_from(key: u64, initial: V4, target: V4, css: Css) -> V4 {
                         to: target,
                         start: now + delay,
                         duration: run_duration,
-                        ease: css.ease,
+                        ease,
                         factor,
                         touched: frame,
                     };
@@ -1219,27 +1255,54 @@ pub fn modal_pose(id: &str) -> Pose {
 /// As [`modal_pose`], for a dialog with cached views in it (the settings). A cached view replays what it painted at
 /// the scale it was painted at, so every view is built again until the dialog rests.
 pub fn modal_pose_around_views(id: &str) -> Pose {
+    let cfg = frame_cfg();
+    if !cfg.enabled || !cfg.modal_enabled {
+        return Pose {
+            scrim: cfg.modal_scrim_opacity,
+            opacity: 1.,
+            scale: 1.,
+        };
+    }
     let leaving = is_leaving(id);
     let target = if leaving { 0. } else { 1. };
+    let tension_scale = f64::from(cfg.spring_stiffness / 400.0).clamp(0.25, 3.0);
+    let damping_scale = f64::from(cfg.spring_damping / 32.0).clamp(0.25, 3.0);
+    let enter_spring = SpringConfig {
+        tension: MODAL_ENTER.tension * tension_scale * f64::from(200.0 / cfg.modal_enter_ms.max(40.0)),
+        friction: MODAL_ENTER.friction * damping_scale,
+        mass: f64::from(cfg.spring_mass),
+        ..MODAL_ENTER
+    };
+    let exit_spring = SpringConfig {
+        tension: MODAL_EXIT.tension * tension_scale * f64::from(140.0 / cfg.modal_exit_ms.max(40.0)),
+        friction: MODAL_EXIT.friction * damping_scale,
+        mass: f64::from(cfg.spring_mass),
+        ..MODAL_EXIT
+    };
     let scrim = enter_between(
         key(&("modal-scrim", id)),
         0.,
         target,
-        Drive::Spring(MODAL_ENTER),
+        Drive::Spring(enter_spring),
     );
-    let waited =
-        leaving || enter(key(&("modal-wait", id)), Drive::Css(css(64., Ease::Linear))) >= 1.;
+    let wait_ms = cfg.scale_ms(f64::from(cfg.modal_delay_ms));
+    let waited = leaving || wait_ms <= 0. || enter(key(&("modal-wait", id)), Drive::Css(css(wait_ms, Ease::Linear))) >= 1.;
     let body = if waited {
-        let config = if leaving { MODAL_EXIT } else { MODAL_ENTER };
+        let config = if leaving { exit_spring } else { enter_spring };
         enter_between(key(&("modal-body", id)), 0., target, Drive::Spring(config))
     } else {
         with(|motion| motion.mark_active());
         0.
     };
+    let start_scale = cfg.modal_scale_from;
     Pose {
-        scrim: scrim.clamp(0., 1.),
+        scrim: (scrim * cfg.modal_scrim_opacity).clamp(0., 1.),
         opacity: body.clamp(0., 1.),
-        scale: if reduced() { 1. } else { 0.9 + 0.1 * body },
+        scale: if reduced() {
+            1.
+        } else {
+            start_scale + (1. - start_scale) * body
+        },
     }
 }
 
@@ -1274,32 +1337,41 @@ pub fn legacy_modal_pose(id: &str, layer: &str, subtle: bool) -> Pose {
 }
 
 fn legacy_modal_pose_in(id: &str, layer: &str, subtle: bool) -> Pose {
+    let cfg = frame_cfg();
     LEGACY_LAYERS.with(|layers| {
         let mut layers = layers.borrow_mut();
         if !layers.contains(layer) {
             layers.insert(layer.to_owned());
         }
     });
+    if !cfg.enabled || !cfg.modal_enabled {
+        return Pose {
+            scrim: cfg.modal_scrim_opacity,
+            opacity: 1.,
+            scale: 1.,
+        };
+    }
     let scrim = enter_between(
         key(&("modal-scrim", id)),
         0.,
         1.,
         Drive::Spring(MODAL_ENTER),
     );
-    let body = enter(key(&("legacy-modal-body", id)), Drive::Css(LEGACY_MODAL));
+    let leg_css = css(cfg.scale_ms(f64::from(cfg.legacy_modal_ms)), Ease::OutQuad);
+    let body = enter(key(&("legacy-modal-body", id)), Drive::Css(leg_css));
     Pose {
-        scrim: scrim.clamp(0., 1.),
+        scrim: (scrim * cfg.modal_scrim_opacity).clamp(0., 1.),
         opacity: body.clamp(0., 1.),
-        scale: legacy_scale(body, subtle),
+        scale: legacy_scale(body, subtle, cfg.legacy_modal_scale_from),
     }
 }
 
 /// The legacy root's scale for a progress (0 closed, 1 open).
-fn legacy_scale(progress: f32, subtle: bool) -> f32 {
+fn legacy_scale(progress: f32, subtle: bool, from_scale: f32) -> f32 {
     if subtle || reduced() {
         1.
     } else {
-        0.7 + 0.3 * progress
+        from_scale + (1. - from_scale) * progress
     }
 }
 
@@ -1335,10 +1407,31 @@ impl<T: gpui::InteractiveElement + Styled + Sized> Posed for T {}
 /// A full-window layer's pose (`LayerContainer`, module 596339): it enters from `scale(1.1)` and opacity 0 and leaves
 /// back to them, on the layer-stack spring `{tension: 100, friction: 10}`. Reduced motion keeps the scale at 1.
 pub fn layer_pose(id: &str) -> Pose {
+    let cfg = frame_cfg();
+    if !cfg.enabled || !cfg.layer_enabled {
+        return Pose {
+            scrim: 1.,
+            opacity: 1.,
+            scale: 1.,
+        };
+    }
     let leaving = is_leaving(id);
-    let (open, scale) = if leaving { (0., 1.1) } else { (1., 1.) };
-    let opacity = enter_between(key(&("layer-opacity", id)), 0., open, Drive::Rn(100., 10.));
-    let scaled = enter_between(key(&("layer-scale", id)), 1.1, scale, Drive::Rn(100., 10.));
+    let from_scale = cfg.layer_scale_from;
+    let (open, scale) = if leaving { (0., from_scale) } else { (1., 1.) };
+    let tension = f64::from(cfg.layer_tension);
+    let friction = f64::from(cfg.layer_friction);
+    let opacity = enter_between(
+        key(&("layer-opacity", id)),
+        0.,
+        open,
+        Drive::Rn(tension, friction),
+    );
+    let scaled = enter_between(
+        key(&("layer-scale", id)),
+        from_scale,
+        scale,
+        Drive::Rn(tension, friction),
+    );
     Pose {
         scrim: opacity.clamp(0., 1.),
         opacity: opacity.clamp(0., 1.),
@@ -1383,16 +1476,28 @@ pub struct PopPose {
 /// The pose of the popout `id` that opened at the first frame it is drawn. All three start 10 ms after the mount
 /// (`h.start(10, ...)` in module 44808).
 pub fn popout_pose(id: &str, kind: PopKind, side: PopSide) -> PopPose {
+    let cfg = frame_cfg();
+    if !cfg.enabled || !cfg.popout_enabled {
+        return PopPose {
+            opacity: 1.,
+            scale: 1.,
+            dx: 0.,
+            dy: 0.,
+            origin: (0.5, 0.5),
+        };
+    }
     let kind = if reduced() { PopKind::Fade } else { kind };
     let (duration, ease) = match kind {
-        PopKind::Fade => (80., Ease::EaseOut),
-        PopKind::Scale => (120., Ease::EaseOut),
-        PopKind::Translate => (200., Ease::EaseOut),
+        PopKind::Fade => (cfg.scale_ms(f64::from(cfg.popout_fade_ms)), Ease::EaseOut),
+        PopKind::Scale => (cfg.scale_ms(f64::from(cfg.popout_scale_ms)), Ease::EaseOut),
+        PopKind::Translate => (cfg.scale_ms(f64::from(cfg.popout_translate_ms)), Ease::EaseOut),
     };
+    let delay = f64::from(cfg.popout_delay_ms);
+    let ease = apply_ease_override(ease, cfg.default_easing);
     let progress = over_regions(|| {
         let progress = enter(
             key(&("popout", id)),
-            Drive::Css(css(duration, ease).delay(10.)),
+            Drive::Css(css(duration, ease).delay(delay)),
         );
         if progress < 1. {
             // A popout the main view builds moves in the main view alone. Built elsewhere it still belongs to the
@@ -1427,11 +1532,12 @@ pub fn popout_pose(id: &str, kind: PopKind, side: PopSide) -> PopPose {
             },
         },
         PopKind::Translate => {
+            let d = cfg.popout_translate_px;
             let (x, y) = match side {
-                PopSide::Top | PopSide::Center => (0., -10.),
-                PopSide::Bottom => (0., 10.),
-                PopSide::Left => (-10., 0.),
-                PopSide::Right => (10., 0.),
+                PopSide::Top | PopSide::Center => (0., -d),
+                PopSide::Bottom => (0., d),
+                PopSide::Left => (-d, 0.),
+                PopSide::Right => (d, 0.),
             };
             PopPose {
                 opacity: 1.,
@@ -1639,6 +1745,31 @@ pub fn keyframes(stops: &[(f32, f32)], ease: Ease, t: f32) -> f32 {
 thread_local! {
     static WINDOW_ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
     static WINDOW_VISIBLE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    static PRESSED_BUTTONS: std::cell::RefCell<std::collections::HashSet<u64>> =
+        std::cell::RefCell::new(std::collections::HashSet::new());
+}
+
+/// Records pointer press state for a button so `press_scale` applies `MotionConfig::button_press_scale`.
+pub(in crate::ui) fn set_button_pressed(key: u64, down: bool) {
+    PRESSED_BUTTONS.with(|set| {
+        let mut set = set.borrow_mut();
+        if down {
+            set.insert(key);
+        } else {
+            set.remove(&key);
+        }
+    });
+}
+
+/// Returns the active scale factor for a button driven by `MotionConfig::button_press_scale`.
+pub(in crate::ui) fn button_press_scale(key: u64) -> f32 {
+    let cfg = frame_cfg();
+    if !cfg.enabled || reduced() || cfg.button_press_scale >= 0.999 {
+        return 1.;
+    }
+    let pressed = PRESSED_BUTTONS.with(|set| set.borrow().contains(&key));
+    let target = if pressed { cfg.button_press_scale } else { 1. };
+    value_from(key ^ 0x50, 1., target, css(60., Ease::EaseOut))
 }
 
 /// Whether the window has focus, as the root last saw it when it began a frame (`app-focused`).
@@ -1744,13 +1875,15 @@ fn typing_dot_holds(phase: f64, steps: f64) -> f64 {
 /// 0%, 50% and 100%, opacity 1 and scale 1 at 25%. Reduced motion slows it to 2.4 s with `steps(24)`. A window
 /// without focus (`.stop-animation`) shows every dot at opacity 1.
 pub fn typing_dot(index: usize, window_active: bool) -> (f32, f32) {
-    if !window_active {
+    let cfg = frame_cfg();
+    if !window_active || !cfg.enabled || !cfg.typing_pulse_enabled {
         return (1., 1.);
     }
+    let speed = f64::from(cfg.typing_speed.clamp(0.5, 2.0));
     let (period, steps, stagger) = if reduced() {
-        (2400., 24., 300.)
+        (2400. / speed, 24., 300. / speed)
     } else {
-        (1200., 12., 150.)
+        (1200. / speed, 12., 150. / speed)
     };
     let time = now() + period - stagger * index as f64;
     let phase = (time % period) / period;
@@ -1958,12 +2091,17 @@ pub enum Rule {
 impl Rule {
     /// The properties, the transition while the pointer enters, and the one while it leaves.
     pub fn parts(self) -> (Props, Css, Css) {
+        let cfg = frame_cfg();
         match self {
-            Rule::Button => (
-                Props::ALL_COLORS_AND_OPACITY,
-                css(150., Ease::EaseOut),
-                css(50., Ease::EaseIn),
-            ),
+            Rule::Button => {
+                let enter = f64::from(cfg.button_hover_ms);
+                let leave = (enter / 3.).max(20.);
+                (
+                    Props::ALL_COLORS_AND_OPACITY,
+                    css(enter, Ease::EaseOut),
+                    css(leave, Ease::EaseIn),
+                )
+            }
             Rule::CircleIconButton => (
                 Props::BACKGROUND_COLOR,
                 css(150., Ease::EaseOut),
@@ -2008,11 +2146,14 @@ impl Rule {
                 css(100., Ease::Ease),
                 css(100., Ease::Ease),
             ),
-            Rule::PickerCategory | Rule::SlashRail => (
-                Props::BACKGROUND_COLOR,
-                css(100., Ease::EaseInOut),
-                css(100., Ease::EaseInOut),
-            ),
+            Rule::PickerCategory | Rule::SlashRail => {
+                let ms = f64::from(cfg.picker_pop_ms);
+                (
+                    Props::BACKGROUND_COLOR,
+                    css(ms, Ease::EaseInOut),
+                    css(ms, Ease::EaseInOut),
+                )
+            }
             Rule::TabItem => {
                 let rule = css(300., Ease::Ease).full_motion();
                 (Props::BACKGROUND, rule, rule)
@@ -2254,15 +2395,28 @@ fn ghosts_step(window: &mut gpui::Window) {
             });
         }
         let reduced = reduced();
+        let cfg = frame_cfg();
         ghosts.retain(|ghost| {
             let progress_key = key(&("ghost", ghost.key));
             let scrim_key = key(&("ghost-scrim", ghost.key));
-            let (progress, scrim) = if ghost.layer {
-                let progress = rn_spring_from(progress_key, 1., 0., 100., 10.);
+            let (progress, scrim) = if !cfg.enabled
+                || (ghost.layer && !cfg.layer_enabled)
+                || (!ghost.layer && !cfg.modal_enabled)
+            {
+                (0., 0.)
+            } else if ghost.layer {
+                let progress = rn_spring_from(
+                    progress_key,
+                    1.,
+                    0.,
+                    f64::from(cfg.layer_tension),
+                    f64::from(cfg.layer_friction),
+                );
                 (progress, progress)
             } else if ghost.legacy {
-                // The legacy root leaves on its 200 ms tween; the scrim on `hP` as for every modal.
-                let progress = value_from(progress_key, 1., 0., LEGACY_MODAL);
+                // The legacy root leaves on its tween; the scrim on `hP` as for every modal.
+                let leg_css = css(cfg.scale_ms(f64::from(cfg.legacy_modal_ms)), Ease::OutQuad);
+                let progress = value_from(progress_key, 1., 0., leg_css);
                 let scrim = spring_from(scrim_key, 1., 0., MODAL_ENTER);
                 (progress, scrim)
             } else {
@@ -2285,15 +2439,15 @@ fn ghosts_step(window: &mut gpui::Window) {
             let scale = if reduced || ghost.subtle {
                 1.
             } else if ghost.layer {
-                1.1 - 0.1 * progress
+                cfg.layer_scale_from - (cfg.layer_scale_from - 1.) * progress
             } else if ghost.legacy {
-                legacy_scale(progress, false)
+                legacy_scale(progress, false, cfg.legacy_modal_scale_from)
             } else {
-                0.9 + 0.1 * progress
+                cfg.modal_scale_from + (1. - cfg.modal_scale_from) * progress
             };
             window.paint_layer_snapshot_split(
                 &ghost.snapshot,
-                scrim.clamp(0., 1.),
+                (scrim * cfg.modal_scrim_opacity).clamp(0., 1.),
                 opacity,
                 scale,
                 ghost.centre,
@@ -2425,9 +2579,16 @@ fn paced(
     after: std::time::Duration,
     wake: impl FnOnce(&mut gpui::App) + 'static,
 ) {
+    let raw_interval = window.refresh_interval(cx);
+    let interval = if frame_cfg().high_refresh_hint {
+        raw_interval
+    } else {
+        let hz60 = std::time::Duration::from_nanos(16_666_667);
+        Some(raw_interval.map_or(hz60, |d| d.max(hz60)))
+    };
     let wait = after
         + until_tick(
-            window.refresh_interval(cx),
+            interval,
             super::gif_tiles::shared_epoch(),
             Instant::now() + after,
         );
@@ -2981,6 +3142,7 @@ fn open_dialog(
 
 #[cfg(test)]
 pub(crate) fn reset_for_tests() {
+    FRAME_CFG.with(|slot| *slot.borrow_mut() = crate::ui::motion_config::MotionConfig::default());
     MOTION.with(|motion| *motion.borrow_mut() = Motion::default());
 }
 

@@ -789,6 +789,8 @@ pub fn toggle_local_theme(filename: &str, enable: bool) {
     let mut rt = lock_rt();
     ensure_loaded_locked(&mut rt);
     if enable {
+        // Flipping an individual theme on should visibly apply it even if styles were paused.
+        rt.config.enabled = true;
         if !rt.config.enabled_files.iter().any(|f| f == filename) {
             rt.config.enabled_files.push(filename.to_owned());
         }
@@ -1485,9 +1487,129 @@ fn raise_alpha_toward(current: u32, fallback: u32, min_alpha: u8) -> u32 {
     (tinted & !0xff) | u32::from(min_alpha)
 }
 
+fn parse_bare_rgb_or_color(raw: &str) -> Option<u32> {
+    if let Some(c) = dc_themes::color::parse_color(raw) {
+        return Some(c);
+    }
+    let parts: Vec<&str> = raw.split(',').collect();
+    if parts.len() != 3 {
+        return None;
+    }
+    let r = parts[0].trim().parse::<f32>().ok()?.clamp(0.0, 255.0).round() as u32;
+    let g = parts[1].trim().parse::<f32>().ok()?.clamp(0.0, 255.0).round() as u32;
+    let b = parts[2].trim().parse::<f32>().ok()?.clamp(0.0, 255.0).round() as u32;
+    Some((r << 24) | (g << 16) | (b << 8) | 0xff)
+}
+
+/// Bridges common third-party BetterDiscord/Vencord theme pack variables (ClearVision, DarkMatter,
+/// BasicBackground, BlurpleRecolor, Dark+, DiscordPlus) into active Visual Refresh tokens without
+/// overriding tokens the theme declared explicitly.
+fn bridge_theme_pack_palette(resolved: &mut ResolvedTheme) {
+    let entries: &[(&str, &[&str])] = &[
+        (
+            "--accentcolor",
+            &[
+                "--background-brand",
+                "--brand-500",
+                "--control-primary-background-default",
+                "--text-brand",
+                "--badge-primary-background",
+            ],
+        ),
+        (
+            "--accentcolor_v",
+            &[
+                "--background-brand",
+                "--brand-500",
+                "--control-primary-background-default",
+                "--text-brand",
+                "--badge-primary-background",
+            ],
+        ),
+        (
+            "--accent",
+            &[
+                "--background-brand",
+                "--brand-500",
+                "--control-primary-background-default",
+                "--text-brand",
+            ],
+        ),
+        (
+            "--accent-alt",
+            &["--brand-560", "--control-primary-background-hover"],
+        ),
+        (
+            "--main-color",
+            &[
+                "--background-brand",
+                "--brand-500",
+                "--control-primary-background-default",
+                "--text-brand",
+                "--badge-primary-background",
+            ],
+        ),
+        (
+            "--hover-color",
+            &["--brand-560", "--control-primary-background-hover"],
+        ),
+        (
+            "--darkplus-links",
+            &["--text-link", "--background-brand", "--brand-500"],
+        ),
+        (
+            "--darkplus-bg",
+            &["--background-base-low", "--chat-background-default", "--chat-background"],
+        ),
+        (
+            "--darkplus-sec",
+            &["--background-base-lower", "--channel-background-default"],
+        ),
+        (
+            "--background-solid",
+            &["--background-base-low", "--chat-background-default", "--chat-background"],
+        ),
+        (
+            "--background-solid-dark",
+            &["--background-base-lower", "--channel-background-default"],
+        ),
+        (
+            "--background-solid-darker",
+            &["--background-base-lowest", "--app-frame-background"],
+        ),
+        (
+            "--primary-color",
+            &["--background-base-low", "--chat-background-default", "--chat-background"],
+        ),
+        (
+            "--secondary-color",
+            &["--background-base-lower", "--channel-background-default"],
+        ),
+    ];
+
+    let mut derived = Vec::new();
+    for &(src, targets) in entries {
+        let Some(raw) = resolved.vars.get(src) else {
+            continue;
+        };
+        let expanded = expand_vars_simple(raw, &resolved.vars, 0);
+        let Some(color) = parse_bare_rgb_or_color(&expanded) else {
+            continue;
+        };
+        for &dst in targets {
+            derived.push((dst, color));
+        }
+    }
+    for (dst, color) in derived {
+        resolved.tokens.entry(dst.to_owned()).or_insert(color);
+    }
+}
+
 /// Fills missing wallpapers/blurs/shading from real-world theme vars & retired Discord selectors,
 /// and enforces frosted glass & text legibility floors over wallpapers.
 fn enhance_resolved_theme(resolved: &mut ResolvedTheme, sources: &[String], base_theme: Theme) {
+    bridge_theme_pack_palette(resolved);
+
     if !resolved.background.is_active() {
         let explicitly_off = resolved
             .vars
@@ -1499,17 +1621,31 @@ fn enhance_resolved_theme(resolved: &mut ResolvedTheme, sources: &[String], base
                 )
             });
         if !explicitly_off {
-            const VARS: [&str; 10] = [
+            const VARS: [&str; 24] = [
                 "--background-image",
                 "--background-image-url",
-                "--app-bg",
-                "--wallpaper",
-                "--background",
                 "--background_v",
+                "--background",
+                "--app-bg",
+                "--app-background",
+                "--wallpaper",
                 "--bg-image",
                 "--backdrop-image",
                 "--user-background",
                 "--custom-background",
+                "--dplus-backdrop",
+                "--dms-background-image-url",
+                "--cyan-background-img",
+                "--xp-background-image",
+                "--darkbg",
+                "--lightbg",
+                "--theme-background-image",
+                "--profile-background",
+                "--ocean-bg",
+                "--sl-backgroundimg",
+                "--synth-background-image",
+                "--background-app",
+                "--bg",
             ];
             for key in VARS {
                 if let Some(raw) = resolved.vars.get(key) {
@@ -1578,6 +1714,16 @@ fn enhance_resolved_theme(resolved: &mut ResolvedTheme, sources: &[String], base
                     break;
                 }
             }
+        }
+        if resolved.background.shading.is_none()
+            && let Some(pct_raw) = resolved.vars.get("--background-shading-percent")
+            && let Ok(v) = pct_raw.trim().trim_end_matches('%').trim().parse::<f32>()
+            && v.is_finite()
+        {
+            let alpha = ((v / 100.0) * 0.65).clamp(0.15, 0.85);
+            let a_byte = (alpha * 255.0).round() as u32;
+            let base_rgb = if base_theme == Theme::Light { 0xf4f5_f700 } else { 0x0b0d_1200 };
+            resolved.background.shading = Some(base_rgb | a_byte);
         }
         if resolved.background.shading.is_none()
             && let (Some(rgb), Some(alpha)) = (
