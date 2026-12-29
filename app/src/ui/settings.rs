@@ -3028,9 +3028,9 @@ impl Root {
                 },
                 Page::Themes => self.themes_page(panel_width, cx),
                 Page::BackupRestore => self.backup_page(cx),
-                Page::Diagnostics => self.diagnostics_page(cx),
-                Page::Animations => self.animations_page(cx),
-                Page::Console => self.dev_console_page(cx),
+                Page::Diagnostics => vec![self.diagnostics_page(cx)],
+                Page::Animations => vec![self.animations_page(cx)],
+                Page::Console => vec![self.dev_console_page(cx)],
                 page => {
                     let mut els: Vec<AnyElement> = pages::nodes(page)
                         .iter()

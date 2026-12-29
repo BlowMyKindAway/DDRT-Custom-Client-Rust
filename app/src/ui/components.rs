@@ -1517,13 +1517,13 @@ impl Root {
                 .cursor_pointer()
                 .hover(move |style| style.bg(color(hover)))
                 .active(move |style| style.bg(color(active)))
-                .on_mouse_down(MouseButton::Left, move |_, _, _| {
+                .on_mouse_down(gpui::MouseButton::Left, move |_, _, _| {
                     motion::set_button_pressed(press_key, true);
                 })
-                .on_mouse_up(MouseButton::Left, move |_, _, _| {
+                .on_mouse_up(gpui::MouseButton::Left, move |_, _, _| {
                     motion::set_button_pressed(press_key, false);
                 })
-                .on_mouse_up_out(MouseButton::Left, move |_, _, _| {
+                .on_mouse_up_out(gpui::MouseButton::Left, move |_, _, _| {
                     motion::set_button_pressed(press_key, false);
                 })
                 .on_click(cx.listener(move |this, _, _, cx| {

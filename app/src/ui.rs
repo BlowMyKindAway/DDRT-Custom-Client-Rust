@@ -20126,7 +20126,7 @@ impl Root {
     }
 
     fn edit_box(&self, source: EditBox<'_>, cx: &mut Context<Self>) -> impl IntoElement {
-        let (editor, scroll, seen, attach, scheduled) = match source {
+        let (editor, scroll, seen, attach, scheduled, edit_key) = match source {
             EditBox::Chat(message, editor) => (
                 editor,
                 self.edit_scroll.clone(),
@@ -20134,6 +20134,7 @@ impl Root {
                 self.can_add_attachments_to(message)
                     .then_some((message.channel_id, message.id)),
                 None,
+                ("edit-box-chat", message.id),
             ),
             EditBox::Scheduled(edit) => (
                 edit.field.clone(),
@@ -20141,16 +20142,13 @@ impl Root {
                 edit.caret_seen.clone(),
                 None,
                 Some(edit.id),
+                ("edit-box-sched", edit.id),
             ),
         };
         let edit_ac = self.edit_autocomplete_layer(&editor, cx);
         let (ac_probe, ac_layer) = match edit_ac {
             Some((probe, layer)) => (Some(probe), Some(layer)),
             None => (None, None),
-        };
-        let edit_key = match source {
-            EditBox::Chat(message, _) => ("edit-box-chat", message.id),
-            EditBox::Scheduled(edit) => ("edit-box-sched", edit.id),
         };
         let edit_fade = {
             let cfg = motion::frame_cfg();
