@@ -63,11 +63,11 @@ pub fn notes_for_display(
 
 /// Verified offline changelog highlights bundled with the running release when GitHub notes are unavailable.
 pub fn bundled_highlights(running: &Version) -> Option<(String, Vec<String>)> {
-    if running.core_string() != "0.7.0" {
+    if running.core_string() != "0.7.1" {
         return None;
     }
     Some((
-        "Highlights in 0.7.0".to_owned(),
+        "Highlights in 0.7.1".to_owned(),
         vec![
             "113 bundled DDT themes with swatch search, category filters, palette bridging, and wallpaper contrast protection."
                 .to_owned(),
@@ -709,9 +709,9 @@ Summary paragraph.
 
     #[test]
     fn bundled_highlights_cover_current_release_concisely() {
-        let current = ver("0.7.0");
-        let (title, bullets) = bundled_highlights(&current).expect("0.7.0 has bundled highlights");
-        assert_eq!(title, "Highlights in 0.7.0");
+        let current = ver("0.7.1");
+        let (title, bullets) = bundled_highlights(&current).expect("0.7.1 has bundled highlights");
+        assert_eq!(title, "Highlights in 0.7.1");
         assert!(!bullets.is_empty() && bullets.len() <= MAX_ITEMS);
         for bullet in bullets {
             assert!(bullet.chars().count() <= MAX_ITEM_CHARS);
