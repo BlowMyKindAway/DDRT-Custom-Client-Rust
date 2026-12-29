@@ -1461,10 +1461,36 @@ static STATUS: Mutex<Status> = Mutex::new(Status {
     release_notes: None,
 });
 
+const NOTES_CACHE_KEY: &str = "release_notes_cache";
+
+fn load_cached_notes() -> Option<ReleaseNotes> {
+    let val = crate::storage::get(NOTES_CACHE_KEY)?;
+    let version = Version::parse(val.get("version")?.as_str()?).ok()?;
+    let body = val.get("body")?.as_str()?.to_owned();
+    if body.trim().is_empty() {
+        return None;
+    }
+    Some(ReleaseNotes { version, body })
+}
+
+fn save_cached_notes(notes: &ReleaseNotes) {
+    crate::storage::set(
+        NOTES_CACHE_KEY,
+        serde_json::json!({
+            "version": notes.version.to_string(),
+            "body": notes.body,
+        }),
+    );
+}
+
 pub fn status() -> Status {
-    STATUS
+    let mut out = STATUS
         .lock()
-        .map_or_else(|_| Status::default(), |status| status.clone())
+        .map_or_else(|_| Status::default(), |status| status.clone());
+    if out.release_notes.is_none() {
+        out.release_notes = load_cached_notes();
+    }
+    out
 }
 
 fn set_status(change: impl FnOnce(&mut Status)) {
@@ -1728,6 +1754,7 @@ async fn cycle() -> Result<()> {
             version: manifest.version.clone(),
             body: body.clone(),
         };
+        save_cached_notes(&notes);
         set_status(|status| status.release_notes = Some(notes));
     };
     let found = refresh_with_notes(
@@ -1772,6 +1799,7 @@ async fn cycle() -> Result<()> {
         });
     let version = install_staged(&READY, &dir, ready);
     if let Some(notes) = ready_notes {
+        save_cached_notes(&notes);
         set_status(|status| status.release_notes = Some(notes));
     }
     set_state(State::Ready { version });

@@ -49,7 +49,7 @@ pub fn notes_for_display(
     };
     let (expected, heading) = match waiting {
         Some(ref next) if next != running => (next, format!("New in {next}")),
-        _ => (running, "New in this version".to_owned()),
+        _ => (running, format!("Highlights in {running}")),
     };
     if &notes.version != expected {
         return None;
@@ -676,13 +676,13 @@ Summary paragraph.
         let running = ver("0.6.0");
         let body = "### Changes\n- Fixed video startup.\n".to_owned();
 
-        // Exact match with running version -> "New in this version".
+        // Exact match with running version -> "Highlights in <version>".
         let same = ReleaseNotes {
             version: ver("0.6.0"),
             body: body.clone(),
         };
         let shown = notes_for_display(&running, &State::NotAvailable, Some(&same)).unwrap();
-        assert_eq!(shown.0, "New in this version");
+        assert_eq!(shown.0, "Highlights in 0.6.0");
         assert_eq!(shown.1, vec!["Fixed video startup."]);
 
         // Mismatch when no update is waiting -> hidden.
