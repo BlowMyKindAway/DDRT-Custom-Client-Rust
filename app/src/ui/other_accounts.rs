@@ -123,7 +123,7 @@ impl Root {
         }
         let account_line = self
             .account_shown_name(account)
-            .map(|(username, _)| dc_intl::msg!("accounts.notification-for", username = username));
+            .map(|(username, _)| format!("For {username}"));
         let notice = Notice {
             account: Some(account),
             account_line,

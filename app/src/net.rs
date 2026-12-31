@@ -51,6 +51,13 @@ pub enum Update {
     /// focused game.
     OverlayFocus(dc_overlay::decision::Watch),
     NotificationClicked(u64),
+    /// A notification of a signed in account that is not the open one was clicked.
+    OtherAccountClicked {
+        account: u64,
+        channel: u64,
+    },
+    /// What a signed in account that is not the open one heard (`other_accounts`).
+    OtherAccount(u64, crate::other_accounts::News),
     Tray(crate::tray::Action),
     /// The updater's state changed (`updater::state`): the title bar button follows it.
     Updater,
@@ -192,6 +199,16 @@ pub enum Update {
     /// `PATCH /users/@me` answered with a new token (a password change): the shell keeps it where the login is
     /// kept (`UPDATE_TOKEN`, module 631670 `KD`).
     TokenRenewed(Token),
+}
+
+impl Update {
+    /// A click on the notification of a channel, heard by `account` when it is not the open one.
+    pub(crate) fn clicked(account: Option<u64>, channel: u64) -> Self {
+        match account {
+            Some(account) => Self::OtherAccountClicked { account, channel },
+            None => Self::NotificationClicked(channel),
+        }
+    }
 }
 
 /// The key of a message edit's answer: `message-edit:{channel}:{message}`.
@@ -3840,7 +3857,8 @@ impl Session {
     }
 }
 
-struct Shutdown(mpsc::UnboundedSender<Command>);
+/// Closes the gateway session of these commands when it is dropped.
+pub(crate) struct Shutdown(pub(crate) mpsc::UnboundedSender<Command>);
 
 impl Drop for Shutdown {
     fn drop(&mut self) {

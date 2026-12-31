@@ -41,6 +41,7 @@ pub mod member_list;
 pub mod member_list_sim;
 pub mod members;
 pub mod users;
+pub mod watch;
 pub mod message_kinds;
 pub mod message_requests;
 pub mod message_window;

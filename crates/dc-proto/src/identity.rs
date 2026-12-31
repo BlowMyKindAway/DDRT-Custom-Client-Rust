@@ -207,7 +207,7 @@ impl Identity {
             "token": token.expose(),
             "capabilities": pin::GATEWAY_CAPABILITIES,
             "properties": properties,
-            "presence": {"status": state.status, "since": 0, "activities": [], "afk": false},
+            "presence": {"status": state.status, "since": 0, "activities": [], "afk": state.afk},
             "compress": false,
             "client_state": {"guild_versions": {}},
             "qos_token": qos::encode_token(state.qos.active(), state.qos_derived.as_deref()),
@@ -231,6 +231,8 @@ pub struct IdentifyState {
     /// server keeps the status saved on the account; `online` here would show an invisible or do-not-disturb
     /// account as online at every login.
     pub status: String,
+    /// Whether nobody is at this session: the server holds the phone's notifications back for one that is.
+    pub afk: bool,
     pub qos_derived: Option<String>,
     pub installation_id: Option<String>,
 }
@@ -241,6 +243,7 @@ impl Default for IdentifyState {
             focused: false,
             qos: qos::Qos::default(),
             status: "unknown".to_owned(),
+            afk: false,
             qos_derived: None,
             installation_id: None,
         }

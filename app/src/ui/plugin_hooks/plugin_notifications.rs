@@ -122,6 +122,8 @@ impl Root {
             });
             self.notification_runtime
                 .show(crate::notifications::Notice {
+                    account: None,
+                    account_line: None,
                     channel,
                     message: 0,
                     title: notification.title,

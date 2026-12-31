@@ -290,7 +290,6 @@ impl Watch {
             keep_own_roles(guild, |guild| mine.get(&guild).cloned());
         }
         self.stores.dispatch("READY", data);
-        self.stores.take_spent();
         self.name_groups();
         self.shrink();
     }
