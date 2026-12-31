@@ -78,6 +78,7 @@ fn message_row_label(label: &'static str, run: Action) -> &'static str {
             | Action::PluginAddAttachments
             | Action::PluginRemixImage
             | Action::PluginFileUpload
+            | Action::PluginOpenInMpv
             | Action::PluginSilentDelete
             | Action::PluginSilentEdit
             | Action::PluginInspectSnowflake
@@ -264,6 +265,8 @@ pub(super) enum Action {
     PluginRemixImage,
     /// Not in the pinned client: FileUpload (`plugin_hooks/file_upload.rs`).
     PluginFileUpload,
+    /// Not in the pinned client: OpenInMpv (`plugin_hooks/open_in_mpv.rs`).
+    PluginOpenInMpv,
     /// "Save File" of a voice message (module 761304 `save-voice-message-audio`): its audio file is downloaded.
     SaveVoiceFile,
     /// "Favorite Emoji" / "Unfavorite Emoji" of the emoji under the pointer (module 253925).
@@ -369,6 +372,8 @@ pub(super) struct SavedState {
     pub remix_image: bool,
     /// Not in the pinned client: FileUpload (`plugin_hooks/file_upload.rs`).
     pub file_upload_media: bool,
+    /// Not in the pinned client: OpenInMpv (`plugin_hooks/open_in_mpv.rs`).
+    pub open_in_mpv: bool,
     /// Not in the pinned client: SilentDelete (`plugin_hooks/silent_delete.rs`).
     pub silent_delete: bool,
     /// Not in the pinned client: SilentEdit (`plugin_hooks/silent_edit.rs`).
@@ -1177,6 +1182,14 @@ pub(super) fn message_items_saved(own: bool, saved: SavedState) -> Vec<Item> {
             false,
         ));
     }
+    if saved.open_in_mpv {
+        pictures.push(Item::Entry(
+            "Open in mpv",
+            "plugin_play_external",
+            Action::PluginOpenInMpv,
+            false,
+        ));
+    }
     if saved.sensitive_media {
         pictures.push(Item::Entry(
             "Mark As Not Sensitive",
@@ -1591,6 +1604,8 @@ impl Root {
                     }
                     _ => false,
                 },
+            open_in_mpv: super::plugin_hooks::open_in_mpv::of_hit(self.menu_extra.hit.as_ref())
+                .is_some(),
             silent_delete: own_message
                 && found.is_some_and(|known| !super::hover_bar::UNDELETABLE.contains(&known.kind))
                 && super::plugin_hooks::silent_delete::on(),
@@ -1877,6 +1892,13 @@ impl Root {
                         .next(),
                 ) {
                     self.open_in_role_modal(guild, role_id, cx);
+                }
+            }
+            Action::PluginOpenInMpv => {
+                if let Some(url) =
+                    super::plugin_hooks::open_in_mpv::of_hit(self.menu_extra.hit.as_ref())
+                {
+                    self.open_in_mpv(&url, cx);
                 }
             }
             Action::PluginShowMessageEmbed => {

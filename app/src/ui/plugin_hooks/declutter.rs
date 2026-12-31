@@ -1,7 +1,10 @@
 //! Declutter (Equicord `src/equicordplugins/declutter`, GPL-3.0-or-later):
 //! removes optional cosmetic and non-essential UI chrome when enabled.
 
+use crate::parity::Parity;
 use crate::plugins::State;
+use dc_state::User;
+use gpui::{AnyElement, div, prelude::*, px, relative};
 use serde_json::Value;
 
 const ID: &str = "Declutter";
@@ -15,6 +18,7 @@ pub(in crate::ui) struct Settings {
     pub remove_clan_tag: bool,
     pub remove_display_name_styles: bool,
     pub always_show_username: bool,
+    pub username_with_status: bool,
     pub remove_shop_above_dms: bool,
     pub remove_quests_above_dms: bool,
     pub remove_library_above_dms: bool,
@@ -42,6 +46,7 @@ pub(in crate::ui) fn read_in(state: &State) -> Option<Settings> {
         remove_clan_tag: state.value(ID, "removeClanTag") == Value::Bool(true),
         remove_display_name_styles: state.value(ID, "removeDisplayNameStyles") == Value::Bool(true),
         always_show_username: state.value(ID, "alwaysShowUsername") == Value::Bool(true),
+        username_with_status: state.value(ID, "usernameWithStatus") == Value::Bool(true),
         remove_shop_above_dms: state.value(ID, "removeShopAboveDms") == Value::Bool(true),
         remove_quests_above_dms: state.value(ID, "removeQuestsAboveDms") == Value::Bool(true),
         remove_library_above_dms: state.value(ID, "removeLibraryAboveDms") == Value::Bool(true),
@@ -95,6 +100,40 @@ pub(in crate::ui) fn hides_display_name_styles() -> bool {
 
 pub(in crate::ui) fn always_shows_username() -> bool {
     check(|s| s.always_show_username)
+}
+
+pub(in crate::ui) fn shows_username_with_status() -> bool {
+    check(|s| s.username_with_status)
+}
+
+const USERNAME_SHARE: f32 = 0.65;
+
+fn same_name(name: &str, username: &str) -> bool {
+    name.trim().to_lowercase() == username.to_lowercase()
+}
+
+/// `username · status` on one line for the account panel.
+pub(in crate::ui) fn username_with_status(user: &User, status: AnyElement) -> gpui::Div {
+    let status = div()
+        .parity("panel-status")
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .child(status);
+    let line = div().min_w_0().flex().items_center();
+    if same_name(user.display_name(), &user.username) {
+        return line.child(status);
+    }
+    line.child(
+        div()
+            .parity("panel-username")
+            .flex_none()
+            .max_w(relative(USERNAME_SHARE))
+            .truncate()
+            .child(user.username.clone()),
+    )
+    .child(div().flex_none().mx(px(4.)).child("\u{00b7}"))
+    .child(status)
 }
 
 pub(in crate::ui) fn hides_home_link(link_id: &str) -> bool {

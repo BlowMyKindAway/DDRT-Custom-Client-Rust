@@ -462,6 +462,9 @@ pub(super) enum Act {
     PluginPinDeleteCategory,
     /// Not in the pinned client: NewGuildSettings' row (`plugin_hooks/new_guild_settings.rs`).
     PluginApplyNewGuildSettings,
+    /// Not in the pinned client: FlattenCopyServerInfo's rows (`plugin_hooks/flatten_copy_server_info.rs`).
+    PluginCopyServerIcon,
+    PluginCopyServerBanner,
     /// Not in the pinned client: GreetStickerPicker's rows: Message mode (true) or Greet, and a sticker by its place
     /// (`plugin_hooks/greet_sticker_picker.rs`).
     PluginGreetMode(bool),
@@ -634,6 +637,8 @@ pub(super) enum Act {
     PluginRemixImage,
     /// Not in the pinned client: FileUpload (`plugin_hooks/file_upload.rs`).
     PluginFileUpload,
+    /// Not in the pinned client: OpenInMpv (`plugin_hooks/open_in_mpv.rs`).
+    PluginOpenInMpv,
     /// Open a thread or forum post in Full View (`IxVmZi`).
     OpenThreadFullView,
     /// Open a thread or forum post in Split View (`bX7EaG`).
@@ -667,7 +672,7 @@ impl Act {
     /// Every row kind once (`Correction` with its first index). `ordinal` is an exhaustive match, so adding a variant
     /// without listing it here fails the build or the `act_list_is_complete` test.
     #[cfg(test)]
-    pub(super) const ALL: [Act; 274] = [
+    pub(super) const ALL: [Act; 277] = [
         Act::InventoryAbout,
         Act::CopyApplicationId,
         Act::InventoryHide,
@@ -825,6 +830,8 @@ impl Act {
         Act::PluginPinCategoryDown,
         Act::PluginPinDeleteCategory,
         Act::PluginApplyNewGuildSettings,
+        Act::PluginCopyServerIcon,
+        Act::PluginCopyServerBanner,
         Act::PluginGreetMode(false),
         Act::PluginGreetSticker(0),
         Act::PluginStatusBypass,
@@ -923,6 +930,7 @@ impl Act {
         Act::PluginSidebarChatPopout,
         Act::PluginRemixImage,
         Act::PluginFileUpload,
+        Act::PluginOpenInMpv,
         Act::OpenThreadFullView,
         Act::OpenThreadSplitView,
         Act::ThreadSearch,
@@ -1099,6 +1107,8 @@ impl Act {
             Act::PluginPinCategoryDown => 149,
             Act::PluginPinDeleteCategory => 150,
             Act::PluginApplyNewGuildSettings => 151,
+            Act::PluginCopyServerIcon => 274,
+            Act::PluginCopyServerBanner => 275,
             Act::PluginGreetMode(_) => 152,
             Act::PluginGreetSticker(_) => 153,
             Act::PluginStatusBypass => 154,
@@ -1201,6 +1211,7 @@ impl Act {
             Act::PluginSidebarChatPopout => 251,
             Act::PluginRemixImage => 252,
             Act::PluginFileUpload => 253,
+            Act::PluginOpenInMpv => 276,
             Act::OpenThreadFullView => 254,
             Act::OpenThreadSplitView => 255,
             Act::ThreadSearch => 256,
@@ -1304,6 +1315,8 @@ pub(super) fn status(act: Act) -> Status {
         | Act::PluginPinCategoryDown
         | Act::PluginPinDeleteCategory
         | Act::PluginApplyNewGuildSettings
+        | Act::PluginCopyServerIcon
+        | Act::PluginCopyServerBanner
         | Act::PluginGreetMode(_)
         | Act::PluginGreetSticker(_)
         | Act::PluginStatusBypass
@@ -1373,7 +1386,8 @@ pub(super) fn status(act: Act) -> Status {
         | Act::PluginSidebarChatOpen
         | Act::PluginSidebarChatPopout
         | Act::PluginRemixImage
-        | Act::PluginFileUpload => Wired,
+        | Act::PluginFileUpload
+        | Act::PluginOpenInMpv => Wired,
         Act::InventoryAbout
         | Act::InventoryHide
         | Act::CopyApplicationId
@@ -6884,6 +6898,8 @@ impl Root {
         let items = self.with_server_info_row(items, target);
         // Not in the pinned client: NewGuildSettings' row, before ServerInfo's (`plugin_hooks/new_guild_settings.rs`).
         let items = self.with_new_guild_settings_row(items, target);
+        // Not in the pinned client: FlattenCopyServerInfo's links (`plugin_hooks/flatten_copy_server_info.rs`).
+        let items = self.with_server_links(items, target);
         // Not in the pinned client: BiggerStreamPreview's row (`plugin_hooks/bigger_stream_preview.rs`).
         let items = self.with_stream_preview_row(items, target);
         // Not in the pinned client: PinDMs' "Pin DMs" row (`plugin_hooks/pin_dms.rs`).
@@ -7265,6 +7281,13 @@ impl Root {
             (Act::PluginApplyNewGuildSettings, Target::Guild(guild)) => {
                 self.apply_new_guild_settings(guild);
                 cx.notify();
+            }
+            // Not in the pinned client: FlattenCopyServerInfo (`plugin_hooks/flatten_copy_server_info.rs`).
+            (Act::PluginCopyServerIcon | Act::PluginCopyServerBanner, Target::Guild(guild)) => {
+                if let Some(link) = self.server_link(act, guild) {
+                    cx.write_to_clipboard(ClipboardItem::new_string(link));
+                    self.show_success_toast(dc_intl::t("L/PwZf").to_owned(), cx);
+                }
             }
             (Act::PluginServerInfo, Target::Guild(guild)) => {
                 self.server_info_open(guild, cx);
@@ -8281,6 +8304,11 @@ impl Root {
             (Act::PluginFileUpload, Target::Image) => {
                 if let Some((url, _)) = self.context.image_target.take() {
                     self.file_upload_start_url(url, cx);
+                }
+            }
+            (Act::PluginOpenInMpv, Target::Image) => {
+                if let Some((url, _)) = self.context.image_target.take() {
+                    self.open_in_mpv(&url, cx);
                 }
             }
             (Act::PluginFileUpload, Target::AttachmentLink) => {
@@ -11421,11 +11449,23 @@ impl super::Root {
                 if super::plugin_hooks::file_upload::on() && self.context.image_target.is_some() {
                     if !added_sep {
                         items.push(Entry::Separator);
+                        added_sep = true;
                     }
                     items.push(Entry::Row(Row::new(
                         Act::PluginFileUpload,
                         "Re-Upload File",
                     )));
+                }
+                if self
+                    .context
+                    .image_target
+                    .as_ref()
+                    .is_some_and(|(url, _)| super::plugin_hooks::open_in_mpv::for_picture(url))
+                {
+                    if !added_sep {
+                        items.push(Entry::Separator);
+                    }
+                    items.push(Entry::Row(Row::new(Act::PluginOpenInMpv, "Open in mpv")));
                 }
             }
             Target::AttachmentLink => {
