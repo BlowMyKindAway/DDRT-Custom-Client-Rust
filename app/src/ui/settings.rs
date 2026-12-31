@@ -147,6 +147,7 @@ pub(super) const ALL_PAGES: &[Page] = &[
     Page::GameOverlay,
     Page::ConnectedApps,
     Page::Developer,
+    Page::Ddrt,
 ];
 
 struct Entry {
@@ -3034,7 +3035,7 @@ impl Root {
                 Page::Experiments => self.experiments_page(cx),
                 Page::Ddrt => match nested_subpage {
                     Some(actions::Subpage::ReportBug) => self.report_bug_page(cx),
-                    _ => self.ddrt_page(cx),
+                    _ => self.ddrt_page(panel_width, window, cx),
                 },
                 Page::Plugins => match nested_subpage {
                     Some(actions::Subpage::BackupRestore) => self.backup_page(cx),

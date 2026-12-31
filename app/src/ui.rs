@@ -436,6 +436,7 @@ mod server_insights;
 mod server_landing;
 mod server_welcome;
 pub(crate) mod server_welcome_new;
+mod status_ring;
 #[cfg(feature = "capture")]
 pub(crate) use server_landing::FORCE_LANDING;
 mod accept_invite;
@@ -8252,6 +8253,56 @@ impl Root {
             } else {
                 name_styles::Display::Font
             },
+        )
+        .into_any_element()
+    }
+
+    fn name_gradient_of(&self, user: &User, member_list: bool) -> Option<dc_state::RoleColors> {
+        self.name_gradient_in(self.guild, user.id, member_list)
+    }
+
+    fn name_gradient_in(
+        &self,
+        guild_id: Option<Id>,
+        user: Id,
+        member_list: bool,
+    ) -> Option<dc_state::RoleColors> {
+        if !self.role_names_colored() {
+            return None;
+        }
+        let colors = self.role_gradient_by_id_in(guild_id, user)?;
+        let guild = self.guild_by_id(guild_id);
+        let role_color = guild.and_then(|guild| {
+            let member = self.stores.members.get(guild.id, user)?;
+            guild.role_color(&member.roles)
+        });
+        let taken = self.irc_color_for(user, role_color, member_list).is_some()
+            || plugin_hooks::custom_user_colors::chat_color_rgb(user, guild.is_some()).is_some();
+        (!taken).then_some(colors)
+    }
+
+    /// The name over a message shown outside its channel (inbox, picture viewer, dialog),
+    /// matching chat font and role gradient at rest.
+    pub(super) fn message_name_in(
+        &self,
+        guild_id: Option<Id>,
+        key: String,
+        user: &User,
+    ) -> AnyElement {
+        if let Some(colors) = self.name_gradient_in(guild_id, user.id, false)
+            && self.name_styles(user, guild_id).is_none()
+        {
+            return role_gradient::name(self.guild_display_name_in(guild_id, user), colors)
+                .animate(plugin_hooks::always_animate(
+                    plugin_hooks::AnimatePart::ChatAndMemberGradients,
+                ))
+                .into_any_element();
+        }
+        name_styles::name(
+            key,
+            self.guild_display_name_in(guild_id, user),
+            self.name_styles(user, guild_id).as_ref(),
+            name_styles::Display::Font,
         )
         .into_any_element()
     }
@@ -22211,6 +22262,7 @@ impl Render for Root {
         motion::begin_view(cx.entity_id());
         motion::side_panel::sync_context((self.guild, self.channel));
         smooth_scroll::begin_frame(self.pref_on(smooth_scroll::SETTING, true));
+        status_ring::begin_frame(self.pref_on(status_ring::SETTING, false));
         self.regions.ensure(&cx.entity(), cx);
         regions::begin_frame(window.window_handle().window_id().as_u64());
         let side_messages = self.thread_side.as_ref().and_then(|side| self.stores.messages.get(&side.channel));
@@ -25307,6 +25359,19 @@ fn status_dot_small(status: &str, ring: &str) -> impl IntoElement {
         )
 }
 
+/// The colour of `status`, its raw token (module 935154, the same in every theme), and the token a CSS theme names it
+/// by.
+fn status_tokens(status: &str) -> (&'static str, &'static str) {
+    match status {
+        "dnd" => ("--red-new-46", "--icon-status-dnd"),
+        "idle" => ("--yellow-new-30", "--icon-status-idle"),
+        "invisible" | "offline" => ("--neutral-34", "--icon-status-offline"),
+        // `PLATFORM_TWITCH` (module 935154).
+        "streaming" => ("--platform-twitch", "--streaming"),
+        _ => ("--green-new-38", "--icon-status-online"),
+    }
+}
+
 fn status_dot(status: &str, ring: &str) -> impl IntoElement {
     status_dot_sized(status, ring, 10., 3.)
 }
@@ -25317,15 +25382,22 @@ fn status_dot_40(status: &str, ring: &str) -> impl IntoElement {
 }
 
 /// 40px avatar status badge with mobile-online phone silhouette when `status == "online" && mobile`
-/// (module 503062 / `svg-mask-status-online-mobile`).
-pub(super) fn status_dot_40_mobile(status: &str, mobile: bool, ring: &str) -> AnyElement {
+/// (module 503062 / `svg-mask-status-online-mobile`). `corners` is the avatar's radius, for the ring around it
+/// (`status_ring.rs`), which the phone is drawn over.
+pub(super) fn status_dot_40_mobile(
+    status: &str,
+    mobile: bool,
+    ring: &str,
+    corners: f32,
+) -> AnyElement {
+    let around = status_ring::around_corners(status, 12., Some(corners));
     if mobile && matches!(status, "online" | "idle" | "dnd") {
         let tint = match status {
             "idle" => "--yellow-new-30",
             "dnd" => "--red-new-46",
             _ => "--green-new-38",
         };
-        div()
+        let phone = div()
             .absolute()
             .right(px(-2.))
             .bottom(px(-2.))
@@ -25341,7 +25413,7 @@ pub(super) fn status_dot_40_mobile(status: &str, mobile: bool, ring: &str) -> An
                     .w(px(10.))
                     .h(px(14.))
                     .rounded(px(2.))
-                    .bg(color(tint))
+                    .bg(status_ring::corner_tint(status, tint))
                     .flex()
                     .flex_col()
                     .items_center()
@@ -25349,16 +25421,27 @@ pub(super) fn status_dot_40_mobile(status: &str, mobile: bool, ring: &str) -> An
                     .py(px(2.))
                     .child(div().w(px(6.)).h(px(7.)).rounded(px(1.)).bg(color(ring)))
                     .child(div().size(px(2.)).rounded_full().bg(color(ring))),
-            )
-            .into_any_element()
+            );
+        match around {
+            Some(around) => div()
+                .absolute()
+                .inset_0()
+                .child(around)
+                .child(phone)
+                .into_any_element(),
+            None => phone.into_any_element(),
+        }
     } else {
-        status_dot_40(status, ring).into_any_element()
+        around.unwrap_or_else(|| status_dot_40(status, ring).into_any_element())
     }
 }
 
 /// A status dot of `dot` px in a ring-colored hole reaching `out` px past the avatar corner; the dnd bar,
 /// offline hole and idle bite scale with the dot (masks `svg-mask-status-*`).
-fn status_dot_sized(status: &str, ring: &str, dot: f32, out: f32) -> impl IntoElement {
+fn status_dot_sized(status: &str, ring: &str, dot: f32, out: f32) -> AnyElement {
+    if let Some(around) = status_ring::around(status, dot) {
+        return around;
+    }
     let square = theme_radii().square_status;
     let hole = dot + if dot >= 12. { 4. } else { 6. };
     div()
@@ -25376,26 +25459,13 @@ fn status_dot_sized(status: &str, ring: &str, dot: f32, out: f32) -> impl IntoEl
             if square { 0. } else { hole / 2. },
         ))
         .child(status_dot_inner(status, ring, dot))
+        .into_any_element()
 }
 
 /// The dot itself, `dot` px: the dnd bar, offline hole and idle bite cut in the ring colour.
 fn status_dot_inner(status: &str, ring: &str, dot: f32) -> gpui::Div {
     let square = theme_radii().square_status;
-    let tint = match status {
-        "dnd" => "--red-new-46",
-        "idle" => "--yellow-new-30",
-        "invisible" | "offline" => "--neutral-34",
-        // `PLATFORM_TWITCH` (module 935154).
-        "streaming" => "--platform-twitch",
-        _ => "--green-new-38",
-    };
-    let themed_token = match status {
-        "dnd" => "--icon-status-dnd",
-        "idle" => "--icon-status-idle",
-        "invisible" | "offline" => "--icon-status-offline",
-        "streaming" => "--streaming",
-        _ => "--icon-status-online",
-    };
+    let (tint, themed_token) = status_tokens(status);
     let dot_color = if square {
         crate::themes::color_override(themed_token, theme()).unwrap_or_else(|| color(tint))
     } else {
@@ -25518,13 +25588,11 @@ fn header_time(
 }
 
 /// The status of an 80px avatar (`svg-mask-avatar-status-round-80`): a 16px dot at (60, 60) in a 24px hole.
-fn status_dot_large(status: &str, ring: &str) -> impl IntoElement {
-    let tint = match status {
-        "dnd" => "--red-new-46",
-        "idle" => "--yellow-new-30",
-        "invisible" | "offline" => "--neutral-34",
-        _ => "--green-new-38",
-    };
+fn status_dot_large(status: &str, ring: &str) -> AnyElement {
+    if let Some(around) = status_ring::around(status, 16.) {
+        return around;
+    }
+    let (tint, _) = status_tokens(status);
     div()
         .absolute()
         .left(px(56.))
@@ -25548,6 +25616,7 @@ fn status_dot_large(status: &str, ring: &str) -> impl IntoElement {
             // Offline keeps a hole and idle its bite, as the smaller dots do.
             status_dot_inner(status, ring, 16.)
         })
+        .into_any_element()
 }
 
 #[cfg(feature = "capture")]

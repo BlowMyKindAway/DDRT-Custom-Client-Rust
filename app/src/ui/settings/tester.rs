@@ -6,9 +6,12 @@
 
 use super::client_theme::solid;
 use super::{ButtonKind, button, color, mask_icon};
+use crate::parity::Parity;
 use crate::ui::{Root, motion};
 use crate::updater::{self, Channel, State, Version};
-use gpui::{AnyElement, ClipboardItem, Context, FontWeight, SharedString, div, img, prelude::*, px};
+use gpui::{
+    AnyElement, ClipboardItem, Context, FontWeight, SharedString, Window, div, img, prelude::*, px,
+};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -461,7 +464,12 @@ impl Root {
 
     /// The DDRT overview settings page: identity card + updater action, runtime stats, quick actions,
     /// release notes, updates & diagnostics card, and community invite card.
-    pub(super) fn ddrt_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn ddrt_page(
+        &self,
+        width: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let state = updater::state();
         let status = updater::status();
         let current = updater::current_version();
@@ -1043,6 +1051,25 @@ impl Root {
             "Developer console",
             "Live redacted log stream and diagnostic commands (Ctrl+Shift+I).",
             vec![console_btn],
+        );
+
+        sections.push(div().h(px(20.)).into_any_element());
+        sections.push(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(section_heading("INTERFACE"))
+                .child(
+                    card_shell()
+                        .gap(px(16.))
+                        .children(super::pages::nodes(super::Page::Ddrt).iter().map(|node| {
+                            div()
+                                .parity(node.key())
+                                .child(self.render_node(node, width, window, cx))
+                        })),
+                )
+                .into_any_element(),
         );
 
         sections.push(div().h(px(20.)).into_any_element());

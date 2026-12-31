@@ -1,4 +1,5 @@
 ﻿//! Avatar artwork with the source's transparent SVG masks and size table (97808/778712).
+use super::status_ring::{self, Ring};
 use super::{Root, color, gif_tiles};
 use crate::parity::Parity;
 use dc_state::{Id, User, collectibles::AvatarDecoration};
@@ -161,6 +162,13 @@ impl Status {
             Self::Streaming => "--platform-twitch",
         }
     }
+    /// What stays at the corner beside a ring: the phone and the typing pill.
+    fn beside_ring(self) -> Self {
+        match self {
+            Self::Mobile | Self::Typing => self,
+            _ => Self::Hidden,
+        }
+    }
     fn cutout_tag(self) -> &'static str {
         match self {
             Self::Hidden => "none",
@@ -199,6 +207,8 @@ struct Spec {
     status: Status,
     tint: [u8; 4],
     ring: Option<SpeakingRing>,
+    /// The ring in the status's colour (`status_ring.rs`); the dot is then left out through `status`.
+    status_ring: Option<Ring>,
     square_avatar: bool,
     square_status_border: Option<[u8; 4]>,
 }
@@ -218,6 +228,7 @@ impl Spec {
             status,
             tint,
             ring,
+            status_ring: None,
             square_avatar: false,
             square_status_border: None,
         }
@@ -227,6 +238,16 @@ impl Spec {
         self.square_avatar = square_avatar;
         self.square_status_border = square_status_border;
         self
+    }
+
+    fn with_status_ring(mut self, ring: Option<Ring>) -> Self {
+        self.status_ring = ring;
+        self
+    }
+
+    /// Whether the status shows at all, at the corner or as the ring.
+    fn shows_status(&self) -> bool {
+        self.status != Status::Hidden || self.status_ring.is_some()
     }
 }
 
@@ -342,7 +363,7 @@ impl Cache {
         hover_dim: bool,
     ) -> Option<PaintedFrame> {
         let decoration_id = decoration.map(Image::id);
-        let key = (user, spec.size, scope, spec.status != Status::Hidden, hover_dim);
+        let key = (user, spec.size, scope, spec.shows_status(), hover_dim);
         self.touched.insert(key, Instant::now());
         if let Some(frame) = self.frames.get(&key)
             && frame.avatar == avatar.id()
@@ -407,6 +428,16 @@ fn rounded_rect(
     let dy = (y - top - height / 2.).abs() - (height / 2. - radius);
     let distance = dx.max(0.).hypot(dy.max(0.)) + dx.max(dy).min(0.) - radius;
     (0.5 - distance / feather).clamp(0., 1.)
+}
+
+/// Coverage of the ring around an avatar of `base` px, in the avatar's shape.
+fn status_ring_mask(x: f32, y: f32, base: f32, ring: Ring, square: bool, feather: f32) -> f32 {
+    let within = |out: f32| {
+        let side = base + 2. * out;
+        let radius = if square { 0. } else { side / 2. };
+        rounded_rect(x, y, [-out, -out, side, side], radius, feather)
+    };
+    (within(ring.reach()) - within(ring.gap)).clamp(0., 1.)
 }
 
 fn status_cutout(x: f32, y: f32, spec: Spec, decoration: bool, feather: f32) -> f32 {
@@ -607,6 +638,11 @@ fn compose_with_hover(
                 Rgba(ring.color),
                 (outer - ring_inner).clamp(0., 1.) * cutout,
             );
+        }
+        if let Some(ring) = spec.status_ring {
+            let covered =
+                status_ring_mask(ax, ay, geometry.base, ring, spec.square_avatar, feather);
+            over(&mut output, Rgba(spec.tint), covered * cutout);
         }
         if hover_dim {
             // `.overlay_WRLIGC:after` (`--opacity-black-40` = alpha 102/255): applied strictly on the
@@ -1731,9 +1767,11 @@ impl Root {
         {
             status = Status::Streaming;
         }
+        // Not in the pinned client: the status as a ring around the avatar (`status_ring.rs`).
+        let status_ring = status_ring::ring(status.shape_tag(), geometry.status);
         let radii = super::theme_radii();
         let square_avatar = radii.avatar.is_some_and(|r| r <= 0.5);
-        let square_status_border = radii.square_status.then(|| {
+        let square_status_border = (radii.square_status && status_ring.is_none()).then(|| {
             let border = color("--background-base-lower");
             [border.r, border.g, border.b, border.a].map(|v| (v * 255.).round() as u8)
         });
@@ -1744,7 +1782,9 @@ impl Root {
             Status::Offline | Status::Hidden => "--icon-status-offline",
             Status::Streaming => "--streaming",
         };
-        let tint = if radii.square_status {
+        let tint = if status_ring.is_some() {
+            status_ring::tint(status.shape_tag())
+        } else if radii.square_status {
             crate::themes::color_override(themed_status_token, super::theme())
                 .unwrap_or_else(|| color(status.token()))
         } else {
@@ -1773,6 +1813,11 @@ impl Root {
             status => status,
         };
         let status = if opts.typing { Status::Typing } else { status };
+        let status = if status_ring.is_some() {
+            status.beside_ring()
+        } else {
+            status
+        };
         let grid = geometry.canvas_grid(scale);
         let deco_pixels = (geometry.art * scale).ceil() as u32;
         let deco_tile_key = format!(
@@ -1805,6 +1850,7 @@ impl Root {
             status,
             tint,
             ring: None,
+            status_ring: None,
             square_avatar,
             square_status_border,
         };
@@ -1845,7 +1891,8 @@ impl Root {
         let mut make_animation = |hover_dim: bool| {
             live.clone().map(|(key, image)| {
                 let spec = Spec::from_grid(opts.size, grid, status, tint, speaking_ring)
-                    .with_theme(square_avatar, square_status_border);
+                    .with_theme(square_avatar, square_status_border)
+                    .with_status_ring(status_ring);
                 let post_decoration = base_decoration.clone();
                 let decoded: Arc<std::sync::OnceLock<Option<RgbaImage>>> = Arc::default();
                 let post: gif_tiles::Post = Arc::new(move |frame| {
@@ -1859,7 +1906,7 @@ impl Root {
                 });
                 let side = grid.base_px;
                 let key = format!(
-                    "{key}:{}:{}:{}:{baked_sku}:{}:{ring_tag}:{}:{}:{}",
+                    "{key}:{}:{}:{}:{baked_sku}:{}:{ring_tag}:{}:{}:{}:{}",
                     geometry.base as u32,
                     status.shape_tag(),
                     base_decoration.is_some(),
@@ -1867,6 +1914,7 @@ impl Root {
                     u8::from(hover_dim),
                     u8::from(square_avatar),
                     square_status_border.map_or(0, u32::from_be_bytes),
+                    status_ring.map_or(0., Ring::reach),
                 );
                 self.gif_art_pixels(&key, image, (side, side), 0., Some(post), cx)
             })
@@ -1898,7 +1946,8 @@ impl Root {
                             let paint_grid = geometry.canvas_grid(window.scale_factor());
                             let spec =
                                 Spec::from_grid(size, paint_grid, status, tint, speaking_ring)
-                                    .with_theme(square_avatar, square_status_border);
+                                    .with_theme(square_avatar, square_status_border)
+                                    .with_status_ring(status_ring);
                             if let Some((image, retired)) = cache.borrow_mut().frame(
                                 user_id,
                                 scope,
@@ -1960,7 +2009,8 @@ impl Root {
                                 let paint_grid = geometry.canvas_grid(window.scale_factor());
                                 let spec =
                                     Spec::from_grid(size, paint_grid, status, tint, speaking_ring)
-                                        .with_theme(square_avatar, square_status_border);
+                                        .with_theme(square_avatar, square_status_border)
+                                        .with_status_ring(status_ring);
                                 if let Some((image, retired)) = cache.borrow_mut().frame(
                                     user_id,
                                     scope,
@@ -2080,6 +2130,7 @@ impl Cache {
             status: Status::Online,
             tint: [69, 163, 102, 255],
             ring: None,
+            status_ring: None,
             square_avatar: false,
             square_status_border: None,
         };
@@ -2221,6 +2272,7 @@ mod tests {
             status: Status::Online,
             tint: [0; 4],
             ring: None,
+            status_ring: None,
             square_avatar: false,
             square_status_border: None,
         };
@@ -2258,6 +2310,7 @@ mod tests {
             status: Status::Hidden,
             tint: [0; 4],
             ring: None,
+            status_ring: None,
             square_avatar: false,
             square_status_border: None,
         };
@@ -2362,6 +2415,7 @@ mod tests {
                     status,
                     tint: [255, 0, 0, 255],
                     ring: None,
+            status_ring: None,
                     square_avatar: false,
                     square_status_border: None,
                 },
@@ -2379,6 +2433,7 @@ mod tests {
                 status: Status::Hidden,
                 tint: [0; 4],
                 ring: None,
+            status_ring: None,
                 square_avatar: false,
                 square_status_border: None,
             },
@@ -2408,6 +2463,7 @@ mod tests {
                     status: Status::Hidden,
                     tint: [0; 4],
                     ring: None,
+            status_ring: None,
                     square_avatar: false,
                     square_status_border: None,
                 },
@@ -2427,6 +2483,7 @@ mod tests {
                     status: Status::Dnd,
                     tint: [255, 0, 0, 255],
                     ring: None,
+            status_ring: None,
                     square_avatar: false,
                     square_status_border: None,
                 },
@@ -2455,6 +2512,7 @@ mod tests {
                 status: Status::Dnd,
                 tint: [220, 40, 40, 255],
                 ring: None,
+            status_ring: None,
                 square_avatar: false,
                 square_status_border: None,
             },
@@ -2493,6 +2551,7 @@ mod tests {
                 status: Status::Mobile,
                 tint: [0, 0, 255, 255],
                 ring: None,
+            status_ring: None,
                 square_avatar: false,
                 square_status_border: None,
             };
@@ -2517,6 +2576,7 @@ mod tests {
             status: Status::Mobile,
             tint: [0, 0, 255, 255],
             ring: None,
+            status_ring: None,
             square_avatar: false,
             square_status_border: None,
         };
@@ -2535,6 +2595,7 @@ mod tests {
             status: Status::Dnd,
             tint: [0, 0, 255, 255],
             ring: None,
+            status_ring: None,
             square_avatar: false,
             square_status_border: None,
         };
@@ -2591,6 +2652,7 @@ mod tests {
                 status: Status::Dnd,
                 tint: [0xda, 0x3e, 0x44, 0xff],
                 ring: None,
+            status_ring: None,
                 square_avatar: false,
                 square_status_border: None,
             },
@@ -2614,6 +2676,7 @@ mod tests {
             status: Status::Online,
             tint: [1, 2, 3, 255],
             ring: None,
+            status_ring: None,
             square_avatar: false,
             square_status_border: None,
         };
@@ -2676,6 +2739,7 @@ mod tests {
                 status: Status::Online,
                 tint: [0, 255, 0, 255],
                 ring: None,
+            status_ring: None,
                 square_avatar: false,
                 square_status_border: None,
             },
@@ -2703,6 +2767,7 @@ mod tests {
                 status: Status::Online,
                 tint: [0, 255, 0, 255],
                 ring: None,
+            status_ring: None,
                 square_avatar: false,
                 square_status_border: None,
             },
@@ -2729,6 +2794,7 @@ mod tests {
                     color: [35, 165, 90, 255],
                     backing: [20, 22, 26, 255],
                 }),
+                status_ring: None,
                 square_avatar: false,
                 square_status_border: None,
             },
@@ -2761,6 +2827,7 @@ mod tests {
             status: Status::Online,
             tint: [69, 163, 102, 255],
             ring: None,
+            status_ring: None,
             square_avatar: false,
             square_status_border: None,
         };
@@ -2940,6 +3007,7 @@ mod tests {
             status: Status::Online,
             tint: [69, 163, 102, 255],
             ring: None,
+            status_ring: None,
             square_avatar: false,
             square_status_border: None,
         };

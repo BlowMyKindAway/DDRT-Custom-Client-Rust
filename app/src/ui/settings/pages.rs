@@ -24,9 +24,21 @@ pub(in crate::ui) fn nodes(page: Page) -> &'static [Node] {
         Page::GameOverlay => GAMEOVERLAY,
         Page::ConnectedApps => CONNECTEDAPPS,
         Page::Developer => DEVELOPER,
+        Page::Ddrt => DDRT,
         _ => &[],
     }
 }
+
+const DDRT: &[Node] = &[Node::Switch {
+    key: "ddrt_status_ring",
+    label: "Status ring around avatars",
+    badge: false,
+    description: &[(
+        "Shows status as a colored ring around avatars instead of a dot. Offline uses a thin grey ring, and mobile users keep the phone icon.",
+        false,
+    )],
+    on: false,
+}];
 
 const DATAPRIVACY: &[Node] = &[
     Node::Category {

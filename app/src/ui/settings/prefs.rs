@@ -38,6 +38,7 @@ pub(super) const LOCAL: &[(&str, bool)] = &[
     ("sync_reduced_motion", false),
     // Not in the pinned client: whether a turn of the wheel glides or lands at once (`smooth_scroll.rs`).
     (crate::ui::smooth_scroll::SETTING, false),
+    (crate::ui::status_ring::SETTING, false),
     ("role_style", true),
     ("official_message_style", true),
     ("enable_send_button_outside_experiment", false),

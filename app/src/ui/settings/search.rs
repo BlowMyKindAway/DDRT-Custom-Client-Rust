@@ -79,6 +79,7 @@ const DDRT_TITLES: &[&str] = &[
     "Community",
     "Memory in use",
     "Memory",
+    "Status ring around avatars",
     "Report a Bug",
     "App logs",
     "Crash log",
@@ -281,7 +282,7 @@ mod tests {
 
     #[test]
     fn ddrt_and_plugins_search_finds_moved_pages() {
-        for query in ["updates", "report a bug", "nightly", "logs", "memory"] {
+        for query in ["updates", "report a bug", "nightly", "logs", "memory", "status ring"] {
             assert!(
                 page_matches(Page::Ddrt, "DDRT", query),
                 "expected DDRT to match {query:?}"
