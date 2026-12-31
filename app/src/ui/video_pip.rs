@@ -306,7 +306,7 @@ pub(super) struct VideoPip {
     /// An idle check is waiting.
     idle_check: bool,
     /// `openPosition` and `pipWidths[VIDEO]`, read from storage the first time.
-    place: Option<(Corner, f32)>,
+    place: std::cell::Cell<Option<(Corner, f32)>>,
     /// Last rendered top-left corner so mid-flight re-grabs never jump.
     drawn_at: std::cell::Cell<Option<(f32, f32)>>,
     drag: Option<Drag>,
@@ -427,9 +427,10 @@ impl Root {
         }
     }
 
-    /// `openPosition` and the video width of `PictureInPictureStore` (the defaults when nothing is stored).
+    /// `openPosition` and the video width of `PictureInPictureStore` (the defaults when nothing is stored), read once:
+    /// from then on only a drag or a resize of this window changes them.
     fn video_pip_place(&self) -> (Corner, f32) {
-        if let Some(place) = self.video_pip.place {
+        if let Some(place) = self.video_pip.place.get() {
             return place;
         }
         let stored = crate::storage::get(STORE).unwrap_or(serde_json::Value::Null);
@@ -440,11 +441,13 @@ impl Root {
         let width = stored["pipWidths"]["0"]
             .as_f64()
             .map_or(WIDTH, |w| w as f32);
-        (corner, width)
+        let place = (corner, width);
+        self.video_pip.place.set(Some(place));
+        place
     }
 
     fn video_pip_store(&mut self, corner: Corner, width: f32) {
-        self.video_pip.place = Some((corner, width));
+        self.video_pip.place.set(Some((corner, width)));
         let stored = crate::storage::get(STORE).unwrap_or(serde_json::Value::Null);
         let camera = stored["pipWidths"]["1"].as_f64().unwrap_or(160.);
         crate::storage::set(

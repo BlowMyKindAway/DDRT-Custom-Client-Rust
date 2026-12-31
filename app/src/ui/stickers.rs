@@ -1015,7 +1015,7 @@ impl Root {
             .w_full()
             .pl(px(8.))
             .pr(px(4.))
-            .bg(color("--background-surface-high"))
+            .bg(super::settings::client_theme::solid("--background-surface-high"))
             .flex()
             .items_center()
             .cursor_pointer()
@@ -1142,6 +1142,7 @@ impl Root {
                 let on = cell.clone();
                 div()
                     .id(id)
+                    .relative()
                     .size(px(CELL))
                     .p(px(1.))
                     .child(
@@ -1237,6 +1238,7 @@ impl Root {
                 let chosen = sticker.id;
                 div()
                     .id(id)
+                    .relative()
                     .size(px(CELL))
                     .p(px(1.))
                     .rounded(px(12.))
@@ -1267,8 +1269,30 @@ impl Root {
                     .children(picture.map(|picture| {
                         picture
                             .size(px(96.))
-                            .when(locked, |this| this.grayscale(true))
+                            .when(locked, |this| this.opacity(0.6))
                     }))
+                    // `lockBadge_1AAMiH` (module 814750).
+                    .when(locked, |this| {
+                        this.child(
+                            div()
+                                .debug_selector(move || format!("sticker-lock-{chosen}"))
+                                .absolute()
+                                .right(px(3.))
+                                .bottom(px(3.))
+                                .size(px(16.))
+                                .rounded_full()
+                                .bg(super::settings::client_theme::solid("--background-surface-high"))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(
+                                    gpui::svg()
+                                        .path("icons/sticker_tier_lock.svg")
+                                        .size(px(10.))
+                                        .text_color(color("--icon-strong")),
+                                ),
+                        )
+                    })
                     .into_any_element()
             }
         }
@@ -1756,9 +1780,12 @@ impl Root {
             .children(sticky.map(|section| {
                 div()
                     .absolute()
-                    .top_0()
+                    // A pixel over the list's edge, which a scaled display can round to the row above.
+                    .top(px(-1.))
+                    .pt(px(1.))
+                    .bg(super::settings::client_theme::solid("--background-surface-high"))
                     .left_0()
-                    .right(px(16.))
+                    .right(px(8.))
                     .block_mouse_except_scroll()
                     .debug_selector(|| "sticker-sticky-heading".into())
                     .child(self.sticker_heading(section, true, cx))

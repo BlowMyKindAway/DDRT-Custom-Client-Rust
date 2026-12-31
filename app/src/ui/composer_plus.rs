@@ -139,6 +139,25 @@ pub(super) fn poll_body_with_emojis(
     }))
 }
 
+/// What a press of the "+" button does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PlusPress {
+    Menu,
+    PickFiles,
+    Nothing,
+}
+
+/// Module 316576: a click opens the menu, and a double click the file picker where files can be sent. `on_click`:
+/// BetterUploadButton picks files on the first click already.
+fn plus_press(clicks: usize, can_pick: bool, on_click: bool) -> PlusPress {
+    match (can_pick, on_click) {
+        (true, true) if clicks > 1 => PlusPress::Nothing,
+        (true, true) => PlusPress::PickFiles,
+        (true, false) if clicks == 2 => PlusPress::PickFiles,
+        _ => PlusPress::Menu,
+    }
+}
+
 /// `text` cut to `max` characters, or `None` when it already fits.
 fn clipped(text: &str, max: usize) -> Option<String> {
     (text.chars().count() > max).then(|| text.chars().take(max).collect())
@@ -186,6 +205,19 @@ impl Root {
     /// The composer of the open channel takes no input: no typing, pasting, uploading or sending.
     pub(super) fn composer_disabled(&self) -> bool {
         self.chat_input().is_some_and(|input| input.disabled)
+    }
+
+    pub(super) fn press_plus(&mut self, clicks: usize, cx: &mut Context<Self>) {
+        let on_click = super::plugin_hooks::better_upload_button();
+        match plus_press(clicks, self.can_pick_files(), on_click) {
+            PlusPress::Menu => self.toggle_plus_menu(cx),
+            PlusPress::PickFiles => {
+                self.plus_menu = false;
+                self.pick_files(cx);
+                cx.notify();
+            }
+            PlusPress::Nothing => {}
+        }
     }
 
     pub(super) fn toggle_plus_menu(&mut self, cx: &mut Context<Self>) {

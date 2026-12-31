@@ -12922,7 +12922,9 @@ impl Root {
                     .set_offset(gpui::point(px(0.), px(-place)));
             }
         }
-        let banner_state = guild_banner_scroll_state(raw_scroll_y);
+        // A wheel turn past the end is taken back only as the list is laid out: the banner goes no further than the list.
+        let list_end = max_scroll.max(f32::from(self.sidebar_scroll.handle.max_offset().y));
+        let banner_state = guild_banner_scroll_state(raw_scroll_y.min(list_end));
         let channel_notice = self.channel_notice(cx);
         let live_now = self.live_now_card(cx);
         let guide_rows = self.guild_guide_rows(cx);
@@ -13449,6 +13451,7 @@ impl Root {
                 let banner_img = guild_banner.clone();
                 sidebar.child(
                     div()
+                        .debug_selector(|| "guild-banner".to_owned())
                         .absolute()
                         .top(px(if has_top_notice { 0. } else { 1. }))
                         .left(px(1.))
@@ -21264,14 +21267,8 @@ impl Root {
                                         )
                                     })
                                     .child(tool("attach", cx).on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            if plugin_hooks::better_upload_button()
-                                                && this.can_pick_files()
-                                            {
-                                                this.pick_files(cx);
-                                            } else {
-                                                this.toggle_plus_menu(cx);
-                                            }
+                                        |this, event: &gpui::ClickEvent, _, cx| {
+                                            this.press_plus(event.click_count(), cx)
                                         },
                                     )))
                             }))
