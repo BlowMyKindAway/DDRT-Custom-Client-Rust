@@ -360,6 +360,17 @@ fn report_lines(report: &Report) -> Vec<String> {
             }
         ));
     }
+    if let Some(users) = report
+        .edited_users
+        .as_ref()
+        .and_then(|users| users.as_object())
+    {
+        lines.push(format!(
+            "EditUsers: {} {}.",
+            users.len(),
+            if users.len() == 1 { "person" } else { "people" }
+        ));
+    }
     for skipped in &report.skipped {
         lines.push(format!("Not imported: {skipped}."));
     }
@@ -382,11 +393,17 @@ fn import_file(path: &std::path::Path) -> Result<Report, String> {
         outcome = plugins::import(state, &value).map_err(|error| error.to_string());
     });
     if let Ok(Report {
-        voice_totals: Some(totals),
+        voice_totals,
+        edited_users,
         ..
     }) = &outcome
     {
-        crate::ui::plugin_hooks::import_voice_totals(totals);
+        if let Some(totals) = voice_totals {
+            crate::ui::plugin_hooks::import_voice_totals(totals);
+        }
+        if let Some(users) = edited_users {
+            plugins::edit_users::import(users);
+        }
     }
     outcome
 }

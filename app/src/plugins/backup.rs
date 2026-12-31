@@ -32,6 +32,8 @@ pub(crate) struct Report {
     pub skipped: Vec<&'static str>,
     /// VoiceStats' totals from the data store (`VoiceStats_totals`, user id to seconds), for the caller to keep.
     pub voice_totals: Option<Value>,
+    /// EditUsers' edits by person (`users`), for the caller to keep.
+    pub edited_users: Option<Value>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,11 +94,16 @@ pub(crate) fn import(state: &mut State, file: &Value) -> Result<Report, ImportEr
         };
         let enabled = entry.get("enabled").and_then(Value::as_bool);
         let favorite = entry.get("isFavorite").and_then(Value::as_bool);
-        let settings: Map<String, Value> = entry
+        let mut settings: Map<String, Value> = entry
             .iter()
             .filter(|(key, _)| !matches!(key.as_str(), "enabled" | "isFavorite"))
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect();
+        if id == "EditUsers"
+            && let Some(users) = settings.remove("users")
+        {
+            report.edited_users = super::edit_users::checked(&users);
+        }
         apply(state, &mut report, id, enabled, favorite, settings);
     }
     if file

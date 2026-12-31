@@ -810,11 +810,13 @@ impl Root {
         let strong: Hsla = palette.text;
         let default: Hsla = palette.token("--text-default").into();
         let subtle: Hsla = palette.subtle;
-        let banner = if palette.themed {
-            palette.top
-        } else {
-            self.banner_color(&user)
-        };
+        // Not in the pinned client: a banner colour of EditUsers goes before the theme's (`plugin_hooks/edit_users.rs`).
+        let banner =
+            if palette.themed && crate::plugins::edit_users::banner_color(user.id).is_none() {
+                palette.top
+            } else {
+                self.banner_color(&user)
+            };
         let custom_status = self.resolve_custom_status(user.id);
         let status = self.stores.status.clone();
         let icon_default: Hsla = palette.token("--interactive-text-default").into();
@@ -928,6 +930,7 @@ impl Root {
             .and_then(|body| body["user_profile"]["pronouns"].as_str())
             .filter(|pronouns| !pronouns.is_empty())
             .map(str::to_owned);
+        let pronouns = crate::plugins::edit_users::pronouns(user.id).or(pronouns);
         let has_pronouns = pronouns.is_some();
         let has_tag = user.tag.is_some();
         let bio = body

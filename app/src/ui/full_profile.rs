@@ -3354,7 +3354,7 @@ impl Root {
             .unwrap_or_else(|| {
                 open_guild
                     .and_then(|guild| self.stores.members.get(guild, id))
-                    .and_then(|member| member.nick.as_deref())
+                    .and_then(|member| member.shown_nick())
                     .filter(|nick| !nick.is_empty())
                     .map_or_else(
                         || {

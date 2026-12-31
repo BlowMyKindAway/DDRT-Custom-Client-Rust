@@ -565,6 +565,9 @@ impl Root {
                         .into_any_element(),
                     );
                 }
+                if let Some(row) = self.edit_user_profile_row(user, cx) {
+                    rows.push(row);
+                }
                 (menu.anchor, rows)
             }
         };

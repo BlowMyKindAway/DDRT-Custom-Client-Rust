@@ -942,6 +942,23 @@ impl Root {
         avatar_source_for(user, member, side)
     }
 
+    /// EditUsers shows the account's avatar in place of the one `user` has in `guild`.
+    pub(super) fn server_avatar_hidden(&self, user: &User, guild: Id) -> bool {
+        crate::plugins::edit_users::keeps_server_avatar(user.id) == Some(false)
+            && self.has_server_avatar(user, guild)
+    }
+
+    /// EditUsers shows the avatar `user` has in `guild` before any chosen one.
+    pub(super) fn server_avatar_kept(&self, user: &User, guild: Id) -> bool {
+        crate::plugins::edit_users::keeps_server_avatar(user.id) == Some(true)
+            && self.has_server_avatar(user, guild)
+    }
+
+    fn has_server_avatar(&self, user: &User, guild: Id) -> bool {
+        let member = self.stores.members.get(guild, user.id);
+        member.is_some_and(|member| member.avatar.is_some())
+    }
+
     /// The animated file of `user`'s avatar in `guild` (their server avatar first) at file side `side`, as a cache key
     /// and URL; `None` when the avatar does not move.
     pub(super) fn live_source_in(
@@ -950,8 +967,14 @@ impl Root {
         guild: Option<Id>,
         side: u32,
     ) -> Option<(String, String)> {
-        // Not in the pinned client: UserPFP's moving avatar, or none over a custom one (`plugin_hooks/userpfp.rs`).
-        match super::plugin_hooks::userpfp_live_avatar(user) {
+        // Not in the pinned client: the moving avatar of EditUsers or UserPFP, or none over a custom one.
+        let guild = guild.filter(|guild| !self.server_avatar_hidden(user, *guild));
+        let custom = if guild.is_some_and(|guild| self.server_avatar_kept(user, guild)) {
+            None
+        } else {
+            super::plugin_hooks::edit_users::custom_live_avatar(user)
+        };
+        match custom {
             Some(Some(source)) => Some(source),
             Some(None) => None,
             None => {

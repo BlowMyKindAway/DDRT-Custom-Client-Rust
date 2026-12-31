@@ -784,7 +784,7 @@ impl Root {
             editor.set_placeholder(dc_intl::t!("5h0QOP").to_owned());
             editor
         });
-        name.update(cx, |editor, _| editor.set_text(me.display_name()));
+        name.update(cx, |editor, _| editor.set_text(me.own_display_name()));
         let events = vec![
             cx.subscribe(&pronouns, |this, editor, event: &EditorEvent, cx| {
                 if matches!(event, EditorEvent::Edited) {

@@ -656,6 +656,10 @@ impl Root {
     /// The banner's fill (module 915614): `primaryColor` (`themeColors[0] ?? accentColor`), else the avatar's first
     /// palette colour, `PRIMARY_800` while that loads.
     pub(super) fn profile_banner_fill(&self, user: &User, guild: Option<Id>) -> Rgba {
+        // Not in the pinned client: EditUsers' banner colour (`plugin_hooks/edit_users.rs`).
+        if let Some(edited) = crate::plugins::edit_users::banner_color(user.id) {
+            return gpui::rgb(edited);
+        }
         let body = self.fetched.get(&format!("profile:{}", user.id));
         let no_themes = super::plugin_hooks::no_profile_themes::blocks(
             user.id,

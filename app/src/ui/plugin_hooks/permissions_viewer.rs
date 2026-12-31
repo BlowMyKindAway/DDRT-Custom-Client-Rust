@@ -483,8 +483,8 @@ impl Root {
         let known = self.stores.guild(guild)?;
         let member = self.stores.members.get(guild, user)?;
         let header = member
-            .nick
-            .clone()
+            .shown_nick()
+            .map(str::to_owned)
             .unwrap_or_else(|| member.user.username.clone());
         Some((guild, header, member_items(known, user, &member.roles)))
     }

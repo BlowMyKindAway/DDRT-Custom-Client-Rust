@@ -4715,6 +4715,16 @@ pub(crate) const DEFS: &[Def] = &[
         settings: &[],
     },
     Def {
+        id: "EditUsers",
+        name: "EditUsers",
+        description: "Customize how users appear in your Discord client.",
+        origin: Origin::Vencord,
+        source: "src/equicordplugins/editUsers/index.ts",
+        authors: &["DevilBro"],
+        default_on: false,
+        settings: &[],
+    },
+    Def {
         id: "EquibopStreamFixes",
         name: "EquibopStreamFixes",
         description: "Tries to fix stream quality on Equibop by patching Discord's encoder and quality restrictions.",

@@ -85,7 +85,7 @@ pub(crate) fn resolve_author_popout(
 }
 
 /// Which app-style tag a message author gets (module 812299 `k`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum AppTag {
     /// A bot's messages: `APP`, with the tick when the bot is verified (`isVerifiedBot`: public flag 1 << 16).
     App { verified: bool },
@@ -96,6 +96,27 @@ pub(super) enum AppTag {
     /// A message of the system account (`message.isSystemDM()`, module 383233: its author is `system`): `SYSTEM_DM`,
     /// drawn like `OFFICIAL` with the tick forced on (`OFFICIAL`, "Official Discord Message" on the tick).
     Official,
+    /// Not in the pinned client: a text EditUsers gives someone (`plugin_hooks/edit_users.rs`), in the box of `APP`.
+    Custom(SharedString),
+}
+
+impl AppTag {
+    /// `9RNkeF`, `fyE8sH`, `PuJGuM` and `lKQ7Wt`.
+    fn label(&self) -> SharedString {
+        match self {
+            Self::OriginalPoster => dc_intl::tr("OP").into(),
+            Self::Server => dc_intl::tr("SERVER").into(),
+            Self::App { .. } => {
+                if super::plugin_hooks::more_user_tags_replaces_app() {
+                    "BOT".into()
+                } else {
+                    dc_intl::tr("APP").into()
+                }
+            }
+            Self::Official => dc_intl::t("lKQ7Wt").into(),
+            Self::Custom(text) => text.clone(),
+        }
+    }
 }
 
 /// Module 943667: a plain message flagged `IS_CROSSPOST` that references another message and is not a forward.
@@ -447,6 +468,8 @@ impl Root {
             is_crosspost(message),
             app_tag(author.bot, author.flags | author.public_flags, forum_owner),
         );
+        // Not in the pinned client: EditUsers' tag (`plugin_hooks/edit_users.rs`).
+        let kind = super::plugin_hooks::edit_users::message_tag(author.id, kind);
         if let Some(kind) = kind
             && !(matches!(kind, AppTag::App { .. })
                 && super::plugin_hooks::more_user_tags_hides_bot_tag())
@@ -569,18 +592,8 @@ impl Root {
                     .line_height(px(15.))
                     .font_weight(FontWeight(600.))
                     // `9RNkeF`, `fyE8sH`, `PuJGuM` and `lKQ7Wt`.
-                    .child(match kind {
-                        AppTag::OriginalPoster => dc_intl::tr("OP"),
-                        AppTag::Server => dc_intl::tr("SERVER"),
-                        AppTag::App { .. } => {
-                            if super::plugin_hooks::more_user_tags_replaces_app() {
-                                "BOT"
-                            } else {
-                                dc_intl::tr("APP")
-                            }
-                        }
-                        AppTag::Official => dc_intl::t("lKQ7Wt"),
-                    }),
+                    .whitespace_nowrap()
+                    .child(kind.label()),
             );
         if op {
             // `uN6Emt`.
@@ -645,18 +658,8 @@ impl Root {
                     .text_size(px(12.))
                     .line_height(px(16.))
                     .font_weight(FontWeight(600.))
-                    .child(match kind {
-                        AppTag::Official => dc_intl::t("lKQ7Wt"),
-                        AppTag::OriginalPoster => dc_intl::tr("OP"),
-                        AppTag::Server => dc_intl::tr("SERVER"),
-                        AppTag::App { .. } => {
-                            if super::plugin_hooks::more_user_tags_replaces_app() {
-                                "BOT"
-                            } else {
-                                dc_intl::tr("APP")
-                            }
-                        }
-                    }),
+                    .whitespace_nowrap()
+                    .child(kind.label()),
             )
     }
 
