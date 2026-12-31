@@ -13004,7 +13004,7 @@ impl Root {
             }
         }
         // A wheel turn past the end is taken back only as the list is laid out: the banner goes no further than the list.
-        let list_end = max_scroll.max(f32::from(self.sidebar_scroll.handle.max_offset().y));
+        let list_end = f32::from(self.sidebar_scroll.handle.max_offset().y).max(0.);
         let banner_state = guild_banner_scroll_state(raw_scroll_y.min(list_end));
         let channel_notice = self.channel_notice(cx);
         let live_now = self.live_now_card(cx);

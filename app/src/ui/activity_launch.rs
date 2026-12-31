@@ -43,6 +43,9 @@ pub(crate) struct Instance {
     pub channel_id: Option<String>,
     pub guild_id: Option<String>,
     pub participants: Vec<Participant>,
+}
+
+impl Instance {
     /// Participants parsed as user ids.
     pub(super) fn people(&self) -> Vec<Id> {
         self.participants

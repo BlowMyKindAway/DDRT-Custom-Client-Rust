@@ -1,7 +1,7 @@
 //! SortFriends (`src/plugins/sortFriendRequests`, GPL-3.0-or-later):
 //! sorts pending friend requests newest-first by receipt timestamp and formats the date label.
 
-use chrono::{DateTime, Local, NaiveDateTime};
+use chrono::{DateTime, NaiveDateTime};
 use dc_state::User;
 use std::cmp::Reverse;
 use std::collections::HashMap;

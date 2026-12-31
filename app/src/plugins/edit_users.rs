@@ -377,7 +377,7 @@ fn ending(bytes: &[u8]) -> Result<&'static str, Refused> {
         Ok(image::ImageFormat::WebP) => "webp",
         _ => return Err(Refused::Type),
     };
-    if crate::pictures::load(bytes).is_none() {
+    if image::load_from_memory(bytes).is_err() {
         return Err(Refused::Damaged);
     }
     Ok(ending)

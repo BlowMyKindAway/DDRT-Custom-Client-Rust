@@ -83,17 +83,14 @@ fn current() -> Option<Places> {
 
 /// The details of a server, a line each.
 fn details(guild: &Guild) -> Vec<String> {
-    let day = |date| super::super::timestamps::date_words(date, "yMMMd");
+    let day = super::super::timestamps::short_month_date;
     let mut lines = Vec::new();
     // The time in the server's snowflake.
     if let Some(made) = local_ms(((guild.id >> 22) + 1_420_070_400_000) as i64) {
-        lines.push(dc_intl::t!("7mv59O", timestamp = day(made.date_naive())));
+        lines.push(dc_intl::t!("7mv59O", timestamp = day(made.timestamp_millis())));
     }
     if let Ok(joined) = chrono::DateTime::parse_from_rfc3339(&guild.joined_at) {
-        lines.push(dc_intl::t!(
-            "plugin.server-joined",
-            date = day(joined.to_local().date_naive())
-        ));
+        lines.push(format!("Joined on {}", day(joined.to_local().timestamp_millis())));
     }
     // Every server has @everyone: without it the server's own data is not here yet.
     if !guild.roles.is_empty() {

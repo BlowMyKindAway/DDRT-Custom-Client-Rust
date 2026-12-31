@@ -1,7 +1,7 @@
 //! ReviewDB (`src/plugins/reviewDB/...`, GPL-3.0-or-later):
 //! API URL builders, payload parsers, permission checks, and timestamp formatters for profile reviews.
 
-use chrono::{DateTime, Local, Utc};
+use chrono::{DateTime, Utc};
 use dc_state::Id;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
