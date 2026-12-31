@@ -95,7 +95,7 @@ fn text(
         .line_height(px(line))
         .font_weight(FontWeight(weight))
         .text_color(color(tint))
-        .child(value.into())
+        .child(crate::emoji_font::name(value.into()))
 }
 
 fn elapsed(activity: &Activity, time: u64) -> String {
@@ -636,7 +636,7 @@ impl Root {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .child(text(crate::emoji_font::name(abbreviation), size, 16., 400., "--white"))
+                            .child(text(abbreviation, size, 16., 400., "--white"))
                             .child(
                                 div()
                                     .absolute()
@@ -924,8 +924,8 @@ impl Root {
                         .min_w(px(0.))
                         .cursor_pointer()
                         .hover(|style| style.underline())
-                        .child(text(crate::emoji_font::name(guild.name.clone()), 14., 18., 600., "--text-strong"))
-                        .child(text(crate::emoji_font::name(channel.name.clone()), 12., 16., 400., "--text-muted"))
+                        .child(text(guild.name.clone(), 14., 18., 600., "--text-strong"))
+                        .child(text(channel.name.clone(), 12., 16., 400., "--text-muted"))
                         .on_click(cx.listener(move |root, _, _, cx| {
                             cx.stop_propagation();
                             root.open_voice_view(guild_id, channel_id, cx);

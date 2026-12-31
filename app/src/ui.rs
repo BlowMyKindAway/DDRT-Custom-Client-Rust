@@ -6636,6 +6636,11 @@ impl Root {
                     return;
                 }
             }
+            Update::NameEmoji { look, pictures } => {
+                if !emoji_names::arrived(look, pictures) {
+                    return;
+                }
+            }
             Update::EmojiSheetReady => {
                 self.emoji_cells.mark_ready();
                 self.request_visible_picker_cells();
@@ -6858,7 +6863,7 @@ impl Root {
         self.emoji_cells.forget_other();
         self.request_emoji_button();
         self.request_visible_picker_cells();
-        self.each_chat(Self::request_open_autocomplete_emoji_cells);
+        self.request_open_autocomplete_emoji_cells();
         cx.defer(|cx| cx.refresh_windows());
     }
 
