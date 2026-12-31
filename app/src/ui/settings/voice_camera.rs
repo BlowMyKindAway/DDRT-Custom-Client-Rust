@@ -405,7 +405,7 @@ impl Root {
         bare: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let devices = dc_voice::camera_devices();
+        let devices = self.cameras(cx);
         let selected = chosen(&devices);
         let open = self.voice.camera.open;
         let name = devices

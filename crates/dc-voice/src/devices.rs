@@ -371,10 +371,17 @@ impl Changes {
     }
 }
 
+static WATCH: OnceLock<DeviceWatch> = OnceLock::new();
+
+/// The watcher's latest list, or `None` before [`watch`] has made the first one. Never lists the devices itself: a
+/// listing asks the audio service for every device and takes tens of milliseconds, too long for a view.
+pub fn kept() -> Option<DeviceList> {
+    WATCH.get().map(DeviceWatch::latest)
+}
+
 /// The process-wide watcher; the first call lists the devices and starts the thread. The thread sleeps until Windows
 /// reports a change; without notifications it lists the devices every [`POLL`].
 pub fn watch() -> &'static DeviceWatch {
-    static WATCH: OnceLock<DeviceWatch> = OnceLock::new();
     WATCH.get_or_init(|| {
         let latest = Arc::new(Mutex::new(DeviceList::read()));
         let shared = latest.clone();

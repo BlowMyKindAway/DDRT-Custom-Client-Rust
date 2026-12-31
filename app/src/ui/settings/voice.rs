@@ -1012,26 +1012,6 @@ struct MicTest {
     detecting: bool,
 }
 
-/// The system's devices, read when the page opens and when a select opens.
-#[derive(Default)]
-struct Devices {
-    inputs: Vec<String>,
-    outputs: Vec<String>,
-    default_input: Option<String>,
-    default_output: Option<String>,
-}
-
-impl Devices {
-    fn read() -> Self {
-        Self {
-            inputs: dc_voice::input_devices(),
-            outputs: dc_voice::output_devices(),
-            default_input: dc_voice::default_input_device(),
-            default_output: dc_voice::default_output_device(),
-        }
-    }
-}
-
 /// The voice settings' state on `Root`.
 pub(in crate::ui) struct VoiceState {
     stored: Stored,
@@ -1055,7 +1035,9 @@ pub(in crate::ui) struct VoiceState {
     hovered_slider: Option<&'static str>,
     device_open: Option<Side>,
     device_scroll: gpui::ScrollHandle,
-    devices: Devices,
+    /// The first list of the audio devices, and of the cameras, is being made on another thread.
+    listing: std::cell::Cell<bool>,
+    listing_cameras: std::cell::Cell<bool>,
     /// The Camera section: its select and Test Video.
     pub(in crate::ui) camera: super::voice_camera::CameraPage,
     page_shown: bool,
@@ -1089,7 +1071,8 @@ impl VoiceState {
             hovered_slider: None,
             device_open: None,
             device_scroll: gpui::ScrollHandle::new(),
-            devices: Devices::default(),
+            listing: Default::default(),
+            listing_cameras: Default::default(),
             camera: Default::default(),
             page_shown: false,
             extra: extra::Extra::restore(),
@@ -1548,7 +1531,6 @@ impl Root {
     pub(in crate::ui) fn sync_voice_page(&mut self, cx: &mut Context<Self>) {
         let visible = self.voice_page_visible();
         if visible && !self.voice.page_shown {
-            self.voice.devices = Devices::read();
             self.video_background_page_shown();
         }
         if !visible && self.voice.page_shown {
@@ -2764,9 +2746,63 @@ impl Root {
             .into_any_element()
     }
 
+    /// The system's microphones and speakers for a view: the list `dc_voice::devices` keeps. Until there is one it is
+    /// empty and the first is made on another thread, which draws the window again.
+    pub(in crate::ui) fn audio_devices(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> dc_voice::devices::DeviceList {
+        if let Some(kept) = dc_voice::devices::kept() {
+            return kept;
+        }
+        if !self.voice.listing.replace(true) {
+            let listed = cx.background_executor().spawn(async {
+                dc_voice::devices::watch();
+            });
+            cx.spawn(async move |this, cx| {
+                listed.await;
+                let _ = this.update(cx, |this, cx| {
+                    this.voice.listing.set(false);
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+        Default::default()
+    }
+
+    /// The cameras for a view, as [`Self::audio_devices`].
+    pub(in crate::ui) fn cameras(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> Vec<dc_media::camera::CameraDevice> {
+        if dc_voice::cameras_listed() {
+            return dc_voice::camera_devices();
+        }
+        if !self.voice.listing_cameras.replace(true) {
+            let listed = cx.background_executor().spawn(async {
+                dc_voice::camera_devices();
+            });
+            cx.spawn(async move |this, cx| {
+                listed.await;
+                let _ = this.update(cx, |this, cx| {
+                    this.voice.listing_cameras.set(false);
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+        Vec::new()
+    }
+
+    /// Whether there is a camera, for a view. Until the first list is made, the machine is taken to have one.
+    pub(in crate::ui) fn has_camera(&self, cx: &mut Context<Self>) -> bool {
+        !self.cameras(cx).is_empty() || self.voice.listing_cameras.get()
+    }
+
     /// `voice_microphone_input_select` / `voice_speakers_output_select` (625841 with 74848's options).
     fn device_select(&self, side: Side, width: f32, cx: &mut Context<Self>) -> AnyElement {
-        let devices = &self.voice.devices;
+        let devices = self.audio_devices(cx);
         let prefs = dc_voice::prefs();
         let (label, list, default, chosen, icon) = match side {
             Side::Input => (
@@ -2821,7 +2857,6 @@ impl Root {
                 if this.voice.device_open == Some(side) {
                     this.voice.device_open = None;
                 } else {
-                    this.voice.devices = Devices::read();
                     this.voice.device_open = Some(side);
                     this.voice
                         .device_scroll

@@ -57,7 +57,7 @@ mod activity;
 mod audio;
 mod bwe;
 mod cameras;
-pub use cameras::{camera_devices, camera_devices_now};
+pub use cameras::{camera_devices, camera_devices_now, cameras_listed};
 mod capture;
 mod clock;
 mod dave;

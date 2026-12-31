@@ -25,6 +25,7 @@ mod inline;
 mod instance;
 mod intl;
 mod latency;
+mod log_writer;
 mod logging;
 mod login_art;
 mod lottie;
@@ -632,7 +633,9 @@ pub(crate) fn retry_missing_core_fonts(cx: &mut App) {
 }
 
 fn main() -> std::process::ExitCode {
-    match run() {
+    let ended = run();
+    logging::drain();
+    match ended {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
             report_fatal(&error);

@@ -699,7 +699,7 @@ impl Root {
 
     /// The camera button's chevron: the devices (the chosen one checked) and Video Settings.
     pub(super) fn camera_menu(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let devices = dc_voice::camera_devices();
+        let devices = self.cameras(cx);
         let chosen = crate::storage::get("audio.video_device")
             .and_then(|value| value.as_str().map(str::to_owned))
             .filter(|id| !id.is_empty())
