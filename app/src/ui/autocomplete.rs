@@ -961,11 +961,11 @@ impl Root {
                         super::media_image::custom_reaction_emoji_url(*id, false, false),
                     ),
                     picker::Item::Unicode(index) => {
-                        let emoji = &EMOJIS[usize::from(*index)];
-                        if emoji.sprite.is_none() {
-                            self.request_emoji_image(emoji.surrogates);
+                        let key = item.image_key(0);
+                        if picker::is_emoji_cell_key(&key) {
+                            sheet_cells.push(key);
                         } else {
-                            sheet_cells.push(item.image_key(0));
+                            self.request_emoji_image(EMOJIS[usize::from(*index)].surrogates);
                         }
                     }
                 },
@@ -982,17 +982,26 @@ impl Root {
         let Some(open) = self.autocomplete.open.as_ref() else {
             return;
         };
-        let cells: Vec<String> = open
-            .entries
-            .iter()
-            .filter_map(|entry| match entry {
-                Entry::Emoji {
-                    item: item @ picker::Item::Unicode(index),
-                    ..
-                } if EMOJIS[usize::from(*index)].sprite.is_some() => Some(item.image_key(0)),
-                _ => None,
-            })
-            .collect();
+        let mut cells = Vec::new();
+        let mut pictures = Vec::new();
+        for entry in &open.entries {
+            let Entry::Emoji {
+                item: item @ picker::Item::Unicode(index),
+                ..
+            } = entry
+            else {
+                continue;
+            };
+            let key = item.image_key(0);
+            if picker::is_emoji_cell_key(&key) {
+                cells.push(key);
+            } else {
+                pictures.push(EMOJIS[usize::from(*index)].surrogates);
+            }
+        }
+        for text in pictures {
+            self.request_emoji_image(text);
+        }
         if !cells.is_empty() {
             self.request_emoji_cells(cells);
         }
@@ -1379,7 +1388,7 @@ impl Root {
                         Some(rgb) => gpui::rgb(rgb).into(),
                         None => gpui::Hsla::from(color("--interactive-text-active")),
                     })
-                    .child(primary.to_owned()),
+                    .child(crate::emoji_font::name(primary.to_owned())),
             )
             .when(!secondary.is_empty(), |this| {
                 this.child(
@@ -1393,7 +1402,7 @@ impl Root {
                         .line_height(px(16.))
                         .font_weight(FontWeight(400.))
                         .text_color(color("--interactive-text-default"))
-                        .child(secondary),
+                        .child(crate::emoji_font::name(secondary)),
                 )
             })
             .into_any_element()

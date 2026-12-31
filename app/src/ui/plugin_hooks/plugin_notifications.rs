@@ -19,7 +19,7 @@ use dc_state::Id;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, div, img, px, relative,
+    StatefulInteractiveElement, Styled, div, img, px, relative,
 };
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -365,7 +365,7 @@ impl Root {
                                             .mt(px(8.))
                                             .text_size(px(16.))
                                             .line_height(relative(1.4))
-                                            .child(SharedString::from(notification.body)),
+                                            .child(crate::emoji_font::name(notification.body)),
                                     ),
                             ),
                     )
@@ -452,7 +452,7 @@ impl Root {
                 .line_height(px(36.))
                 .font_weight(FontWeight(500.))
                 .text_color(text)
-                .child(message)
+                .child(crate::emoji_font::name(message))
                 .child(
                     div()
                         .id("plugin-notice-button")

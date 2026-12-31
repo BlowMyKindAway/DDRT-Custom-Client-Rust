@@ -269,6 +269,8 @@ mod coded_link_cards;
 mod command_permissions;
 mod discover;
 mod drafts;
+pub(crate) mod emoji_names;
+pub(crate) mod emoji_sets;
 mod emoji_studio;
 mod favorite_nickname;
 mod favorites;
@@ -2207,6 +2209,8 @@ pub struct Root {
     /// The downloaded pictures, with the retry state of the ones asked for through `request_image`.
     images: image_retry::Images,
     requested: HashSet<String>,
+    /// The look of the emoji the pictures here were asked for with (`emoji_sets::generation`).
+    emoji_look: u64,
     emoji_cells: picker::CellLoadState,
     /// The select image and image crop modals (`image_crop`).
     image_crop: image_crop::State,
@@ -3252,6 +3256,7 @@ impl Root {
             recent_dm_cycle: None,
             images: image_retry::Images::default(),
             requested: HashSet::new(),
+            emoji_look: emoji_sets::generation(),
             emoji_cells: picker::CellLoadState::default(),
             image_crop: Default::default(),
             emoji_studio: None,
@@ -4049,6 +4054,7 @@ impl Root {
             Update::Image { .. }
                 | Update::ImageFailed { .. }
                 | Update::Images(_)
+                | Update::NameEmoji { .. }
                 | Update::EmojiSheetReady
                 | Update::EmojiSheetStale
         );
@@ -6611,6 +6617,7 @@ impl Root {
             }
             Update::Spinner(clip) => self.splash_clip(clip),
             Update::Images(images) => {
+                let cells = images.iter().all(|(key, _)| picker::is_emoji_cell_key(key));
                 for (key, bytes) in images {
                     self.emoji_cells.mark_loaded(&key);
                     let format = if bytes.starts_with(b"BM") {
@@ -6621,6 +6628,12 @@ impl Root {
                     let image = Arc::new(Image::from_bytes(format, bytes));
                     crate::latency::image_arrived(&key, image.id);
                     self.images.insert(key, image);
+                }
+                // The picker and the suggestions of the message box are the main view's own drawing. Another window
+                // may show a message box too.
+                if cells && cx.windows().len() <= 1 {
+                    regions::wake_main(cx);
+                    return;
                 }
             }
             Update::EmojiSheetReady => {
@@ -6830,6 +6843,23 @@ impl Root {
             tint,
         });
         let _ = self.requests.send(Request::EmojiButtonSprites);
+    }
+
+    /// Once a frame: after another set was chosen, or a theme brought or took away its emoji, the emoji that are drawn
+    /// are asked for again. Each keeps its old picture until the new one is here.
+    fn sync_emoji_look(&mut self, scale: f32, cx: &mut Context<Self>) {
+        emoji_sets::set_scale(scale);
+        emoji_names::begin_frame(&self.requests);
+        let look = emoji_sets::generation();
+        if std::mem::replace(&mut self.emoji_look, look) == look {
+            return;
+        }
+        self.images.outdate(emoji_sets::is_discord_emoji);
+        self.emoji_cells.forget_other();
+        self.request_emoji_button();
+        self.request_visible_picker_cells();
+        self.each_chat(Self::request_open_autocomplete_emoji_cells);
+        cx.defer(|cx| cx.refresh_windows());
     }
 
     fn sync_ready_dm_cache(&mut self, force: bool) {
@@ -7704,6 +7734,9 @@ impl Root {
             }
         }
         self.images.forget_lost();
+        for (key, url) in self.images.take_outdated() {
+            let _ = self.requests.send(Request::Image { key, url });
+        }
         for (key, url) in self.images.take_wants() {
             if self.images.take_evicted_url(&key).is_some() {
                 self.requested.remove(&key);
@@ -8369,7 +8402,7 @@ impl Root {
         };
         match colors {
             Some(colors) => role_gradient::name(text, colors).into_any_element(),
-            None => text.into_any_element(),
+            None => crate::emoji_font::name(text),
         }
     }
 
@@ -8378,7 +8411,7 @@ impl Root {
     fn role_named(&self, user: &User, text: String) -> AnyElement {
         match self.role_gradient_of(user) {
             Some(colors) => role_gradient::name(text, colors).into_any_element(),
-            None => text.into_any_element(),
+            None => crate::emoji_font::name(text),
         }
     }
 
@@ -11234,7 +11267,7 @@ impl Root {
                         div()
                             .min_w(px(0.))
                             .whitespace_nowrap()
-                            .child(guild.acronym()),
+                            .child(crate::emoji_font::name(guild.acronym())),
                     )
                     .into_any_element(),
             }
@@ -11286,7 +11319,7 @@ impl Root {
                             } else {
                                 "--text-default"
                             }))
-                            .child(title),
+                            .child(crate::emoji_font::name(title)),
                     ),
             )
     }
@@ -11582,7 +11615,7 @@ impl Root {
                     // `acronym_JJ-hgR`: `white-space: nowrap`; the tile's mask cuts what is wider than it.
                     .whitespace_nowrap()
                     .text_color(motion::rail::tile_foreground(&row_key, selected))
-                    .child(acronym)
+                    .child(crate::emoji_font::name(acronym))
             }
         };
         crate::ui::rail_folders::tile()
@@ -11955,7 +11988,7 @@ impl Root {
                             .line_height(px(17.))
                             .font_weight(FontWeight(500.))
                             .text_color(color("--text-strong"))
-                            .child(user.display_name().to_owned()),
+                            .child(crate::emoji_font::name(user.display_name().to_owned())),
                     )
                     .when(!dock.account_hide_status, |col| {
                         col.child(
@@ -13652,7 +13685,7 @@ impl Root {
                                             .line_height(px(20.))
                                             .font_weight(FontWeight(600.))
                                             .text_color(header_fg)
-                                            .child(name),
+                                            .child(crate::emoji_font::name(name)),
                                     )
                                     // Open, the chevron points up (`chevron_up` in the capture's header).
                                     .child(
@@ -16428,6 +16461,7 @@ impl Root {
         } else if let Some((icon, _)) = channel_pill {
             // Module 232042: the icon of the channel's type (`QG`, module 147036) before its name.
             let mut channel = pill(2., mention_radius(), "--mention-background");
+            channel.name = true;
             channel.icon = Some((icon.into(), px(16.), px(20.)));
             Some(channel)
         } else if matches!(span.kind, Kind::Game(_)) {
@@ -16437,6 +16471,7 @@ impl Root {
             Some(game)
         } else if mention {
             let mut mention_box = pill(2., mention_radius(), "--mention-background");
+            mention_box.name = true;
             if let Some((color, _)) = role_look {
                 mention_box.background = role_tint(color, 0.1);
             }
@@ -22119,18 +22154,21 @@ fn window_controls_sized(size: f32) -> AnyElement {
 
 /// How a downloaded picture is decoded: by its key for the vector kinds, else by its first bytes.
 fn image_format(key: &str, bytes: &[u8]) -> ImageFormat {
-    if key.starts_with("emoji:")
-        || key.starts_with("filekind:")
-        || bytes.starts_with(b"<svg")
-        || bytes.starts_with(b"<?xml")
-    {
-        ImageFormat::Svg
-    } else if bytes.starts_with(b"\x89PNG") {
+    // The bytes first: an emoji of another set (`emoji_sets`) may be a picture.
+    if bytes.starts_with(b"\x89PNG") {
         ImageFormat::Png
     } else if bytes.starts_with(b"RIFF") {
         ImageFormat::Webp
     } else if bytes.starts_with(b"GIF8") {
         ImageFormat::Gif
+    } else if bytes.starts_with(b"\xff\xd8") {
+        ImageFormat::Jpeg
+    } else if key.starts_with("emoji:")
+        || key.starts_with("filekind:")
+        || bytes.starts_with(b"<svg")
+        || bytes.starts_with(b"<?xml")
+    {
+        ImageFormat::Svg
     } else {
         ImageFormat::Jpeg
     }
@@ -22269,6 +22307,7 @@ impl Render for Root {
         self.font_loader_ensure_registered(window);
         note_ui_letter_spacing(window);
         crate::diagnostics::measure("CustomThemes", "sync", || self.themes_sync_runtime(window, cx));
+        self.sync_emoji_look(window.scale_factor(), cx);
         let frame_background = self.frame_background(window);
         #[cfg(target_os = "windows")]
         self.sync_glass_caption(window, cx);

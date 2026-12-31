@@ -194,7 +194,7 @@ impl Root {
                                         .min_w(px(0.))
                                         .truncate()
                                         .text_color(color("--text-strong"))
-                                        .child(thread.name.clone()),
+                                        .child(crate::emoji_font::name(thread.name.clone())),
                                 )
                                 .child(
                                     div()

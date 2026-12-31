@@ -952,7 +952,7 @@ impl Root {
             .text_color(color("--text-default"))
             .map(|this| match picture {
                 Some(picture) => this.child(img(picture).size(px(size)).rounded(px(radius))),
-                None => this.child(acronym),
+                None => this.child(crate::emoji_font::name(acronym)),
             })
             .into_any_element()
     }
@@ -1033,7 +1033,7 @@ impl Root {
                             .text_size(px(14.))
                             .line_height(px(18.))
                             .font_weight(FontWeight(600.))
-                            .child(category.name.clone()),
+                            .child(crate::emoji_font::name(category.name.clone())),
                     )
                     .child(
                         svg()

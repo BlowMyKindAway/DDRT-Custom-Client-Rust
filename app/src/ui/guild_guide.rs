@@ -404,7 +404,7 @@ impl Root {
                                 .line_height(px(16.))
                                 .text_color(color("--text-muted"))
                                 .truncate()
-                                .child(sub),
+                                .child(crate::emoji_font::name(sub)),
                         ),
                 )
                 .child(
@@ -753,7 +753,7 @@ impl Root {
                                             .line_height(px(18.))
                                             .font_weight(FontWeight(600.))
                                             .text_color(color("--text-strong"))
-                                            .child(self.guild_display_name(author)),
+                                            .child(crate::emoji_font::name(self.guild_display_name(author))),
                                     )
                                     .child(
                                         div()
@@ -863,7 +863,7 @@ impl Root {
                                             .text_size(px(12.))
                                             .line_height(px(16.))
                                             .text_color(color("--text-muted"))
-                                            .child(format!("#{}", channel.name)),
+                                            .child(crate::emoji_font::name(format!("#{}", channel.name))),
                                     ),
                             )
                             .child(if complete {

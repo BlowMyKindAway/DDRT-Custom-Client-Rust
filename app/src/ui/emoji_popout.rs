@@ -597,7 +597,7 @@ impl Root {
                     .text_size(px(12.))
                     .line_height(px(16.))
                     .text_color(color("--text-default"))
-                    .child(acronym.clone())
+                    .child(crate::emoji_font::name(acronym.clone()))
             })
             .children(
                 icon.filter(|_| guild.icon.is_some())
@@ -609,7 +609,7 @@ impl Root {
             });
         let name = text(16., 20., 600., "--text-default")
             .truncate()
-            .child(SharedString::from(guild.name.clone()));
+            .child(crate::emoji_font::name(guild.name.clone()));
         let name: AnyElement = if clickable {
             div()
                 .id("emoji-popout-guild-name")

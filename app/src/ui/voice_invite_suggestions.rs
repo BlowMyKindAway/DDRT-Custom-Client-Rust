@@ -1370,7 +1370,7 @@ impl Root {
                                         .line_height(px(18.))
                                         .font_weight(FontWeight(500.))
                                         .text_color(color("--text-default"))
-                                        .child(name),
+                                        .child(crate::emoji_font::name(name)),
                                 )
                                 .when_some(sublabel, |col, sub| {
                                     col.child(

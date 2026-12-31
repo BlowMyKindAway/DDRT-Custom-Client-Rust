@@ -695,7 +695,7 @@ impl Root {
                                 .line_height(px(18.))
                                 .font_weight(gpui::FontWeight(600.))
                                 .text_color(dark("--text-strong"))
-                                .child(card.name.clone()),
+                                .child(crate::emoji_font::name(card.name.clone())),
                         )
                         .child(
                             div()
@@ -734,7 +734,7 @@ impl Root {
                         .line_height(px(24.))
                         .font_weight(gpui::FontWeight(600.))
                         .text_color(color("--text-strong"))
-                        .child(card.name.clone()),
+                        .child(crate::emoji_font::name(card.name.clone())),
                 )
                 .child(
                     div()

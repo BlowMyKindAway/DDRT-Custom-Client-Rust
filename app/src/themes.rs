@@ -710,6 +710,7 @@ fn sync_flags_locked(rt: &ThemeRuntime) {
     ACTIVE.store(active, Ordering::Relaxed);
     if !active {
         HAS_BACKDROP.store(false, Ordering::Relaxed);
+        crate::ui::emoji_sets::set_theme(&Arc::default());
     }
 }
 
@@ -1928,6 +1929,7 @@ fn ensure_compiled_locked(rt: &mut ThemeRuntime, base_theme: Theme) -> Arc<Resol
     let mut compiled = compile_stylesheets(&refs, base_theme);
     enhance_resolved_theme(&mut compiled, &sources, base_theme);
     let resolved = Arc::new(compiled);
+    crate::ui::emoji_sets::set_theme(&resolved.emoji);
 
     // Queue missing `@font-face` files (Phase 4) and wallpaper images (Phase 5)
     let mut font_paths = Vec::with_capacity(resolved.font_faces.len());

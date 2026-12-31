@@ -328,7 +328,7 @@ impl Root {
                                 .font_weight(FontWeight(500.))
                                 .text_color(color("--text-default"))
                                 .truncate()
-                                .child(role_name.clone()),
+                                .child(crate::emoji_font::name(role_name.clone())),
                         ),
                 )
         });
@@ -2472,7 +2472,7 @@ impl Root {
                                     .font_weight(FontWeight(700.))
                                     .text_color(color("--text-strong"))
                                     .truncate()
-                                    .child(title),
+                                    .child(crate::emoji_font::name(title)),
                             )
                             .child(
                                 div()

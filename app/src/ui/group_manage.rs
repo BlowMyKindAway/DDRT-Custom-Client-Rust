@@ -455,7 +455,7 @@ impl Root {
                                                 super::plugin_hooks::custom_user_colors::dm_list_color_rgb(id),
                                                 |this, rgb| this.text_color(gpui::rgb(rgb)),
                                             )
-                                            .child(self.private_channel_name(channel)),
+                                            .child(crate::emoji_font::name(self.private_channel_name(channel))),
                                     )
                                     .children(peek_inline),
                             )
@@ -589,7 +589,7 @@ impl Root {
                     .line_height(px(20.))
                     .font_weight(FontWeight(500.))
                     .text_color(color("--text-strong"))
-                    .child(name),
+                    .child(crate::emoji_font::name(name)),
             )
             // Laid out only while hovered (`display: none` otherwise), so the pill grows by 8 + 16px.
             .when(hovered, |this| {
@@ -701,7 +701,7 @@ impl Root {
                             .line_height(px(40.))
                             .font_weight(FontWeight(700.))
                             .text_color(color("--text-strong"))
-                            .child(name),
+                            .child(crate::emoji_font::name(name)),
                     )
                     .child(
                         div()

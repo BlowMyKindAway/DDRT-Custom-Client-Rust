@@ -516,7 +516,7 @@ impl Root {
                                                                 .text_size(px(16.))
                                                                 .line_height(px(20.))
                                                                 .text_color(color("--text-default"))
-                                                                .child(channel_name),
+                                                                .child(crate::emoji_font::name(channel_name)),
                                                         )
                                                         .child(
                                                             div()

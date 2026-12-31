@@ -1847,7 +1847,7 @@ impl Root {
                                         .font_weight(FontWeight(600.))
                                         .bg(color("--control-secondary-background-default"))
                                         .text_color(color("--control-secondary-text-default"))
-                                        .child(tag.name.clone())
+                                        .child(crate::emoji_font::name(tag.name.clone()))
                                 })),
                         )
                     })
@@ -1868,7 +1868,8 @@ impl Root {
                             .overflow_hidden()
                             .line_clamp(2)
                             .child(
-                                gpui::StyledText::new(thread.name.clone()).with_highlights(
+                                crate::emoji_font::name_with(
+                                    thread.name.clone(),
                                     title_matches(&thread.name, &view.query).into_iter().map(
                                         |range| {
                                             (
@@ -1882,7 +1883,7 @@ impl Root {
                                                 },
                                             )
                                         },
-                                    ),
+                                    ).collect(),
                                 ),
                             ),
                     )
@@ -2380,7 +2381,7 @@ impl Root {
                             } else {
                                 "--text-muted"
                             }))
-                            .child(thread.name.clone()),
+                            .child(crate::emoji_font::name(thread.name.clone())),
                     ),
             )
             .child(
@@ -2641,7 +2642,7 @@ impl Root {
                                 this.open_forum_post_full_view(id, cx);
                             }))
                     })
-                    .child(title),
+                    .child(crate::emoji_font::name(title)),
             )
             .children(thread.map(|id| {
                 let slashed = self.thread_bell_slashed(id);
@@ -2755,7 +2756,7 @@ impl Root {
                     .line_height(px(40.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--text-strong"))
-                    .child(title),
+                    .child(crate::emoji_font::name(title)),
             )
             .into_any_element()
     }
@@ -3273,7 +3274,7 @@ impl Root {
                     .line_height(px(20.))
                     .font_weight(FontWeight(500.))
                     .text_color(color("--text-strong"))
-                    .child(channel.name.clone()),
+                    .child(crate::emoji_font::name(channel.name.clone())),
             )
             .child(div().flex_1())
             .child(
@@ -4067,7 +4068,7 @@ impl Root {
                                                     .min_w_0()
                                                     .whitespace_nowrap()
                                                     .when(needs_ellipsis, |label| label.truncate())
-                                                    .child(tag.name.clone()),
+                                                    .child(crate::emoji_font::name(tag.name.clone())),
                                             )
                                             .on_mouse_up(
                                                 gpui::MouseButton::Right,

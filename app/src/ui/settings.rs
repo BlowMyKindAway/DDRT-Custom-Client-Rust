@@ -24,6 +24,7 @@ mod content_filters;
 mod controls;
 mod custom_theme;
 mod diagnostics;
+mod emoji_style;
 pub(in crate::ui) mod footer;
 pub(in crate::ui) mod gift_inventory_page;
 pub(in crate::ui) mod gift_redeem;
@@ -582,6 +583,12 @@ impl Root {
     }
 }
 
+fn page_nodes(page: Page) -> Vec<&'static model::Node> {
+    let mut nodes: Vec<&'static model::Node> = pages::nodes(page).iter().collect();
+    emoji_style::insert(&mut nodes, page);
+    nodes
+}
+
 /// The Account page lists its own anchors; every other page lists its titled sections.
 fn anchors_of(entry: &Entry) -> Vec<Anchor> {
     if !entry.anchors.is_empty() {
@@ -604,8 +611,8 @@ fn anchors_of(entry: &Entry) -> Vec<Anchor> {
             })
             .collect();
     }
-    pages::nodes(entry.page)
-        .iter()
+    page_nodes(entry.page)
+        .into_iter()
         .enumerate()
         .filter_map(|(target, node)| match node {
             model::Node::Category {
@@ -1991,7 +1998,7 @@ impl Root {
                         .line_height(px(20.))
                         .font_weight(FontWeight(500.))
                         .text_color(color("--text-strong"))
-                        .child(user.display_name().to_owned()),
+                        .child(crate::emoji_font::name(user.display_name().to_owned())),
                 )
                 .child(
                     div()
@@ -2298,7 +2305,8 @@ impl Root {
         // The search keeps the items whose panel matches, and the section labels above them (module 122088).
         let kept = |entry: &&Entry| {
             (entry.page != Page::Clips || self.clips_listed())
-                && search::page_matches(entry.page, entry.label, &query)
+                && (search::page_matches(entry.page, entry.label, &query)
+                    || emoji_style::matches(entry.page, &query))
         };
         let visible: Vec<_> = sections()
             .filter(|(label, entries)| {
@@ -3047,8 +3055,8 @@ impl Root {
                 Page::Animations => vec![self.animations_page(cx)],
                 Page::Console => vec![self.dev_console_page(cx)],
                 page => {
-                    let mut els: Vec<AnyElement> = pages::nodes(page)
-                        .iter()
+                    let mut els: Vec<AnyElement> = page_nodes(page)
+                        .into_iter()
                         .map(|node| {
                             div()
                                 .parity(node.key())
@@ -3204,8 +3212,8 @@ impl Root {
                     } else if page == Page::Account {
                         ACCOUNT_KEYS.to_vec()
                     } else {
-                        pages::nodes(page)
-                            .iter()
+                        page_nodes(page)
+                            .into_iter()
                             .filter_map(|node| match node {
                                 model::Node::Category {
                                     key,

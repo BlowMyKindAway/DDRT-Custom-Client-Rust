@@ -1268,7 +1268,7 @@ impl Root {
                                             .size(px(64.))
                                             .rounded(px(crate::ui::theme_radius(16.)))
                                     }))
-                                    .when(icon_image.is_none(), |this| this.child(acronym)),
+                                    .when(icon_image.is_none(), |this| this.child(crate::emoji_font::name(acronym))),
                             ),
                     ),
                 )
@@ -1280,7 +1280,7 @@ impl Root {
                         .line_height(px(24.))
                         .font_weight(FontWeight(500.))
                         .text_color(color("--text-strong"))
-                        .child(SharedString::from(fallback_name)),
+                        .child(crate::emoji_font::name(SharedString::from(fallback_name))),
                 )
                 .child(
                     div()
@@ -1411,7 +1411,7 @@ impl Root {
                                         .size(px(64.))
                                         .rounded(px(crate::ui::theme_radius(16.)))
                                 }))
-                                .when(icon_image.is_none(), |this| this.child(acronym)),
+                                .when(icon_image.is_none(), |this| this.child(crate::emoji_font::name(acronym))),
                         ),
                 ),
             )

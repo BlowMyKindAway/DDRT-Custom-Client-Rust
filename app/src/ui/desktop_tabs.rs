@@ -610,7 +610,7 @@ impl gpui::Render for DragLabel {
                     .truncate()
                     .text_size(px(13.))
                     .text_color(color("--text-default"))
-                    .child(self.0.clone()),
+                    .child(crate::emoji_font::name(self.0.clone())),
             )
     }
 }
@@ -652,7 +652,7 @@ impl Root {
                         .items_center()
                         .justify_center()
                         .text_size(px(9.))
-                        .child(g.acronym())
+                        .child(crate::emoji_font::name(g.acronym()))
                         .into_any_element()
                 }
             };
@@ -927,7 +927,7 @@ impl Root {
                             } else {
                                 "--text-muted"
                             }))
-                            .child(label.clone()),
+                            .child(crate::emoji_font::name(label.clone())),
                     );
                 let content = if compact || label.chars().count() > 18 {
                     self.with_tip(

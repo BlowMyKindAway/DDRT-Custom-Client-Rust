@@ -3974,7 +3974,7 @@ impl Root {
                             .line_height(px(18.))
                             .font_weight(FontWeight(500.))
                             .text_color(color("--text-default"))
-                            .child(channel.name.clone()),
+                            .child(crate::emoji_font::name(channel.name.clone())),
                     )
                     .into_any_element(),
                 cx,
@@ -4065,7 +4065,7 @@ impl Root {
                     .line_height(px(18.))
                     .font_weight(FontWeight(500.))
                     .text_color(color("--text-default"))
-                    .child(role.name.clone()),
+                    .child(crate::emoji_font::name(role.name.clone())),
             )
     }
 

@@ -42,6 +42,8 @@ pub struct BoxStyle {
     pub group: Option<u64>,
     /// Whether a long box may wrap across lines (inline code spans).
     pub wrap: bool,
+    /// Whether the text is a name, whose emoji may be drawn as pictures (`ui::emoji_names`).
+    pub name: bool,
 }
 
 /// How opaque the selection is over a selected picture. Chromium paints a selected `<img>`'s selection rect over it
@@ -114,6 +116,22 @@ pub enum Direction {
     /// Each paragraph takes the direction of its first strong character and a right-to-left one sits on the right
     /// (`text-align: start`), as the text of an embed does.
     AutoStart,
+}
+
+/// Fits a picture of `picture` pixels inside `area` keeping its proportions, centered.
+pub(crate) fn contained(
+    area: Bounds<Pixels>,
+    picture: gpui::Size<gpui::DevicePixels>,
+) -> Bounds<Pixels> {
+    let (width, height) = (picture.width.0 as f32, picture.height.0 as f32);
+    if width <= 0. || height <= 0. || width == height {
+        return area;
+    }
+    let scale = (f32::from(area.size.width) / width).min(f32::from(area.size.height) / height);
+    let fitted = size(px(width * scale), px(height * scale));
+    let left = area.origin.x + (area.size.width - fitted.width) / 2.;
+    let top = area.origin.y + (area.size.height - fitted.height) / 2.;
+    Bounds::new(point(left, top), fitted)
 }
 
 #[derive(Clone)]
@@ -2852,14 +2870,25 @@ impl Element for Inline {
             } else {
                 point(px(0.), px(0.))
             };
-            let _ = shaped.as_ref().unwrap_or(&fragment.shaped).paint(
-                text_origin + wiggle_offset,
-                text_height,
-                TextAlign::Left,
-                None,
-                window,
-                cx,
-            );
+            let shaped = shaped.as_ref().unwrap_or(&fragment.shaped);
+            if piece.boxed.as_ref().is_some_and(|boxed| boxed.name) {
+                crate::ui::emoji_names::paint_line(
+                    shaped,
+                    text_origin + wiggle_offset,
+                    text_height,
+                    window,
+                    cx,
+                );
+            } else {
+                let _ = shaped.paint(
+                    text_origin + wiggle_offset,
+                    text_height,
+                    TextAlign::Left,
+                    None,
+                    window,
+                    cx,
+                );
+            }
             paint_decorations(piece, fragment, target, text_origin, text_height, window);
         }
     }

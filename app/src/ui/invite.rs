@@ -905,7 +905,7 @@ impl Root {
                                 .text_size(px(14.))
                                 .line_height(px(18.))
                                 .text_color(color("--control-secondary-text-default"))
-                                .child(self.invite_role_name(role)),
+                                .child(crate::emoji_font::name(self.invite_role_name(role))),
                         )
                         .child(
                             div()
@@ -1222,7 +1222,7 @@ impl Root {
                                         .text_size(px(16.))
                                         .line_height(px(20.))
                                         .text_color(color("--text-strong"))
-                                        .child(self.invite_role_name(role)),
+                                        .child(crate::emoji_font::name(self.invite_role_name(role))),
                                 )
                                 .child(
                                     div()

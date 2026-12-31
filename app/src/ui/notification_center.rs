@@ -288,7 +288,7 @@ impl Root {
                                         .text_size(px(14.))
                                         .font_weight(FontWeight(600.))
                                         .text_color(color("--text-strong"))
-                                        .child(item.author.clone()),
+                                        .child(crate::emoji_font::name(item.author.clone())),
                                 )
                                 .child(
                                     div()
@@ -302,7 +302,7 @@ impl Root {
                                 .text_size(px(14.))
                                 .line_height(px(19.))
                                 .text_color(color("--text-default"))
-                                .child(summary),
+                                .child(crate::emoji_font::name(summary)),
                         )
                     }))
                     .into_any_element()

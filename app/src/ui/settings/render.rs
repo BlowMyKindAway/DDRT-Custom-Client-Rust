@@ -1906,6 +1906,7 @@ impl Root {
                     .billing_custom(key, cx)
                     .or_else(|| self.voice_custom(key, width, window, cx))
                     .or_else(|| self.detect_custom(key, window, cx))
+                    .or_else(|| self.emoji_style_custom(key, window, cx))
                     .unwrap_or_else(|| div().h(px(*height)).into_any_element()),
             },
         }

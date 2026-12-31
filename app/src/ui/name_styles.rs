@@ -1519,11 +1519,10 @@ impl Element for NameText {
                 for (x, piece) in &left_out {
                     let line = shape(piece, &plan.font, plan.font_size, other_color, window);
                     let lift = baseline_shift(plan, &line, line_height);
-                    let _ = line.paint(
+                    super::emoji_names::paint_line(
+                        &line,
                         point(bounds.origin.x + *x, bounds.origin.y + lift),
                         line_height,
-                        TextAlign::Left,
-                        None,
                         window,
                         cx,
                     );
