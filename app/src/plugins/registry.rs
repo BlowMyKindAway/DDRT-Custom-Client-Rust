@@ -3035,7 +3035,7 @@ pub(crate) const DEFS: &[Def] = &[
     Def {
         id: "ChannelTabs",
         name: "ChannelTabs",
-        description: "Allows you to open channels in new tabs and bookmarks, similar to web browsers.",
+        description: "Replaces the built-in tabs with a bar that also has bookmarks, more than nine tabs and more options.",
         origin: Origin::Equicord,
         source: "src/equicordplugins/channelTabs/index.tsx",
         authors: &[
@@ -7216,6 +7216,12 @@ pub(crate) const DEFS: &[Def] = &[
                 key: "voiceActivity",
                 label: "Voice activity",
                 description: "Show voice activity with member count in the member list.",
+                kind: Kind::Switch { default: true },
+            },
+            Setting {
+                key: "serverDetails",
+                label: "Server details in the tooltip",
+                description: "Show when the server was created and joined, its channels, roles, Boosts and language on the server tooltip.",
                 kind: Kind::Switch { default: true },
             },
         ],

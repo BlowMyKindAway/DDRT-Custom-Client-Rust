@@ -775,6 +775,9 @@ impl Root {
                     this.tip = anchor.map(|anchor| {
                         Active::new(hovered.clone(), tip.clone(), anchor).in_window(window)
                     });
+                    if let Body::Guild(guild) = tip.body {
+                        this.member_count_hovered(guild, cx);
+                    }
                 } else {
                     if this
                         .tip_pending
@@ -1725,6 +1728,17 @@ mod tests {
         let caret = caret_origin(anchor(), Bounds::new(origin, body), Side::Right);
         // Unrotated box of the capture's caret, which turns into 60..70 by 150..166.
         assert_eq!(caret, point(px(57.), px(153.)));
+    }
+
+    #[test]
+    fn a_tall_tooltip_of_the_server_list_stays_in_the_window() {
+        let viewport = size(px(1280.), px(720.));
+        let body = size(px(170.), px(170.));
+        for (y, top) in [(8., 8.), (300., 235.), (664., 542.)] {
+            let icon = Bounds::new(point(px(16.), px(y)), size(px(40.), px(40.)));
+            let origin = place(icon, body, Side::Right, px(12.), viewport);
+            assert_eq!(origin, point(px(68.), px(top)));
+        }
     }
 
     #[test]
