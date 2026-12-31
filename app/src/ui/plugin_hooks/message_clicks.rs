@@ -739,8 +739,10 @@ impl Root {
         match action {
             ClickAction::None => {}
             ClickAction::Delete => {
-                // `canDelete`: your own message, or a channel where you manage messages.
-                if own || self.can_here(dc_state::permissions::MANAGE_MESSAGES) {
+                // `canDelete`: your own message, or a channel where you manage messages, and a type that can go.
+                if !super::super::hover_bar::UNDELETABLE.contains(&found.kind)
+                    && (own || self.can_here(dc_state::permissions::MANAGE_MESSAGES))
+                {
                     self.run_unconfirmed(Action::Delete, message, cx);
                 }
             }

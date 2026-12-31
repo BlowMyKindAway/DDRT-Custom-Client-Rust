@@ -540,6 +540,25 @@ pub enum Start {
 /// Fast enough to stay invisible on healthy connections while letting offline launches install the staged build
 /// immediately.
 const STAGED_FRESHNESS_DEADLINE: Duration = Duration::from_millis(1500);
+/// The same for a setup staged longer ago than [`STAGED_IS_OLD`]: a newer one is likely by then, and installing the old
+/// one means a second update right after this one.
+const OLD_STAGED_FRESHNESS_DEADLINE: Duration = Duration::from_millis(5000);
+const STAGED_IS_OLD: Duration = Duration::from_secs(60 * 60);
+
+/// How long to wait for the feed when a setup was staged `age` ago (`None`: not known).
+pub(super) fn freshness_deadline(age: Option<Duration>) -> Duration {
+    if age.is_some_and(|age| age >= STAGED_IS_OLD) {
+        OLD_STAGED_FRESHNESS_DEADLINE
+    } else {
+        STAGED_FRESHNESS_DEADLINE
+    }
+}
+
+/// How long ago the setup in `dir` was staged.
+fn staged_age(dir: &Path) -> Option<Duration> {
+    let written = std::fs::metadata(dir.join(STAGED_RECORD)).ok()?.modified().ok()?;
+    written.elapsed().ok()
+}
 
 /// Checks whether the feed already advertises a build strictly newer than the staged setup on disk, bounded by
 /// `deadline`. Returning `true` lets launch download and install the latest build directly instead of installing
@@ -599,7 +618,7 @@ async fn staged_superseded_by_feed(dir: &Path, current: &Version, channel: Chann
         &client,
         &feed,
         Policy::STRICT,
-        STAGED_FRESHNESS_DEADLINE,
+        freshness_deadline(staged_age(dir)),
     )
     .await
 }
