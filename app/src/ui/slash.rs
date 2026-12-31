@@ -780,6 +780,23 @@ fn missing_required(cmd: &Cmd, filled: &[Filled]) -> Option<Opt> {
         .cloned()
 }
 
+/// Returns unfilled non-subcommand options for the active command or sub-command.
+pub(super) fn remaining_options(cmd: &Cmd, filled: &[Filled]) -> Vec<Opt> {
+    let options = active_options(cmd, filled);
+    if options
+        .iter()
+        .any(|option| matches!(option.kind, SUB_COMMAND | SUB_COMMAND_GROUP))
+    {
+        return Vec::new();
+    }
+    let filled = leaf_filled(filled);
+    options
+        .iter()
+        .filter(|option| !filled.iter().any(|step| step.opt.name == option.name))
+        .cloned()
+        .collect()
+}
+
 /// `options` of an interaction: a chosen sub-command (and group) nests the options filled after it.
 pub(super) fn nested_options(filled: &[Filled]) -> Vec<Value> {
     fn build(filled: &[Filled]) -> Vec<Value> {
@@ -1671,6 +1688,45 @@ impl Root {
                 value: json!(id.to_string()),
             })
             .collect()
+    }
+
+    /// Moves the pending command to `target_name` by skipping preceding unfilled optional options.
+    fn jump_to_option(&mut self, target_name: &str, cx: &mut Context<Self>) {
+        let Some(pending) = self.slash.pending.as_mut() else {
+            return;
+        };
+        let options = active_options(&pending.cmd, &pending.filled);
+        if options
+            .iter()
+            .any(|option| matches!(option.kind, SUB_COMMAND | SUB_COMMAND_GROUP))
+        {
+            return;
+        }
+        let leaf = leaf_filled(&pending.filled);
+        let Some(target_pos) = options.iter().position(|opt| opt.name == target_name) else {
+            return;
+        };
+        let to_skip: Vec<Opt> = options[..target_pos]
+            .iter()
+            .filter(|opt| {
+                !opt.required && !leaf.iter().any(|step| step.opt.name == opt.name)
+            })
+            .cloned()
+            .collect();
+        for opt in to_skip {
+            pending.filled.push(Filled {
+                opt,
+                value: Value::Null,
+                shown: String::new(),
+            });
+        }
+        pending.selected = 0;
+        pending.navigated = false;
+        self.slash.notice = None;
+        self.composer
+            .update(cx, |composer, _| composer.set_text(""));
+        self.request_slash_autocomplete(cx);
+        cx.notify();
     }
 
     /// The choices of the option being asked now, for the popup and the keys.
@@ -2956,6 +3012,7 @@ impl Root {
                     .into_any_element(),
             );
         }
+        let remaining = remaining_options(&pending.cmd, &pending.filled);
         if let Some(opt) = current_option(&pending.cmd, &pending.filled)
             && !matches!(opt.kind, SUB_COMMAND)
         {
@@ -2967,6 +3024,21 @@ impl Root {
                     .child(opt.name.clone())
                     .into_any_element(),
             );
+            let extra = remaining.len().saturating_sub(1);
+            if extra > 0 {
+                chips.push(
+                    div()
+                        .ml(px(2.))
+                        .mr(px(4.))
+                        .pl(px(6.))
+                        .border_l_1()
+                        .border_color(color("--border-subtle"))
+                        .text_size(px(13.))
+                        .text_color(color("--text-muted"))
+                        .child(format!("+{extra} more"))
+                        .into_any_element(),
+                );
+            }
         }
         let _ = cx;
         Some(
@@ -2980,20 +3052,185 @@ impl Root {
     }
 
     /// The list under the chips while an option takes a pick, with the option's description and any notice.
+    /// When optional options remain and no choice list is active, shows the Discord-style `Options` panel above
+    /// the command summary bar so clicking any optional option jumps straight to it.
     pub(super) fn option_popup(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let pending = self.slash.pending.as_ref()?;
-        let opt = current_option(&pending.cmd, &pending.filled)?;
-        let choices = self.option_choices(&opt, self.composer.read(cx).text());
+        let opt = current_option(&pending.cmd, &pending.filled);
+        let remaining = remaining_options(&pending.cmd, &pending.filled);
+        let choices = opt
+            .as_ref()
+            .map(|opt| self.option_choices(opt, self.composer.read(cx).text()))
+            .unwrap_or_default();
         let hint = if self.slash.notice.is_some() {
             self.slash.notice.clone()
-        } else if opt.description.is_empty() {
-            None
         } else {
-            Some(opt.description.clone())
+            opt.as_ref()
+                .filter(|opt| !opt.description.is_empty())
+                .map(|opt| opt.description.clone())
         };
-        if choices.is_empty() && hint.is_none() {
+        let show_options_list = missing_required(&pending.cmd, &pending.filled).is_none()
+            && choices.is_empty()
+            && !remaining.is_empty()
+            && !matches!(opt.as_ref().map(|o| o.kind), Some(SUB_COMMAND));
+
+        if !show_options_list && choices.is_empty() && hint.is_none() && pending.cmd.description.is_empty() {
             return None;
         }
+
+        let cmd_bar = div()
+            .id("slash-cmd-bar")
+            .h(px(36.))
+            .px(px(10.))
+            .border_t_1()
+            .border_color(color("--border-faint"))
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(8.))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_size(px(13.))
+                            .font_weight(FontWeight(600.))
+                            .text_color(color("--text-strong"))
+                            .child(format!("/{}", pending.cmd.display_name())),
+                    )
+                    .when(!pending.cmd.description.is_empty(), |bar| {
+                        bar.child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.))
+                                .truncate()
+                                .text_size(px(12.))
+                                .text_color(color("--text-muted"))
+                                .child(pending.cmd.description.clone()),
+                        )
+                    }),
+            )
+            .child(
+                div()
+                    .id("slash-cmd-cancel")
+                    .flex_none()
+                    .size(px(22.))
+                    .rounded(px(4.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .hover(|s| s.bg(color("--background-mod-subtle")))
+                    .child(icon("sb_close", 12., "--interactive-icon-default"))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| {
+                            this.slash.pending = None;
+                            this.slash.notice = None;
+                            cx.stop_propagation();
+                            cx.notify();
+                        }),
+                    ),
+            );
+
+        if show_options_list {
+            let option_rows: Vec<AnyElement> = remaining
+                .into_iter()
+                .enumerate()
+                .map(|(index, option)| {
+                    let target = option.name.clone();
+                    let is_current = opt.as_ref().is_some_and(|c| c.name == option.name);
+                    div()
+                        .id(("slash-opt-jump", index))
+                        .min_h(px(34.))
+                        .px(px(10.))
+                        .py(px(6.))
+                        .rounded(px(4.))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(12.))
+                        .cursor_pointer()
+                        .when(is_current, |row| row.bg(color("--background-mod-subtle")))
+                        .hover(|row| row.bg(color("--background-mod-subtle")))
+                        .child(
+                            div()
+                                .flex_none()
+                                .text_size(px(14.))
+                                .font_weight(FontWeight(500.))
+                                .text_color(color("--text-strong"))
+                                .child(option.name),
+                        )
+                        .when(!option.description.is_empty(), |row| {
+                            row.child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .text_right()
+                                    .truncate()
+                                    .text_size(px(12.))
+                                    .text_color(color("--text-muted"))
+                                    .child(option.description),
+                            )
+                        })
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, cx| {
+                                this.jump_to_option(&target, cx);
+                                cx.stop_propagation();
+                            }),
+                        )
+                        .into_any_element()
+                })
+                .collect();
+
+            return Some(
+                div()
+                    .id("slash-options")
+                    .absolute()
+                    .left(px(0.))
+                    .right(px(8.))
+                    .bottom(relative(1.))
+                    .mb(px(8.))
+                    .max_h(px(LIST_HEIGHT))
+                    .occlude()
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(color("--border-subtle"))
+                    .bg(color("--background-surface-high"))
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .h(px(28.))
+                            .px(px(12.))
+                            .border_b_1()
+                            .border_color(color("--border-faint"))
+                            .flex()
+                            .items_center()
+                            .text_size(px(12.))
+                            .font_weight(FontWeight(600.))
+                            .text_color(color("--text-muted"))
+                            .child("Options"),
+                    )
+                    .child(
+                        div()
+                            .id("slash-options-scroll")
+                            .p(px(6.))
+                            .max_h(px(280.))
+                            .overflow_y_scroll()
+                            .children(option_rows),
+                    )
+                    .child(cmd_bar)
+                    .into_any_element(),
+            );
+        }
+
+        let opt = opt?;
         let rows: Vec<AnyElement> = choices
             .into_iter()
             .enumerate()
@@ -3034,36 +3271,43 @@ impl Root {
                 .mb(px(8.))
                 .max_h(px(LIST_HEIGHT))
                 .occlude()
-                .rounded(px(5.))
+                .rounded(px(6.))
+                .border_1()
+                .border_color(color("--border-subtle"))
                 .bg(color("--background-surface-high"))
-                .p(px(8.))
+                .overflow_hidden()
                 .child(
                     div()
-                        .h(px(32.))
-                        .px(px(8.))
-                        .flex()
-                        .items_center()
-                        .text_size(px(14.))
-                        .font_weight(FontWeight(600.))
-                        .text_color(color("--text-default"))
-                        .child(opt.name.clone()),
+                        .p(px(8.))
+                        .child(
+                            div()
+                                .h(px(32.))
+                                .px(px(8.))
+                                .flex()
+                                .items_center()
+                                .text_size(px(14.))
+                                .font_weight(FontWeight(600.))
+                                .text_color(color("--text-default"))
+                                .child(opt.name.clone()),
+                        )
+                        .children(hint.map(|hint| {
+                            div()
+                                .px(px(8.))
+                                .pb(px(8.))
+                                .text_size(px(12.))
+                                .line_height(px(16.))
+                                .text_color(color("--text-muted"))
+                                .child(hint)
+                        }))
+                        .child(
+                            div()
+                                .id("slash-options-scroll")
+                                .max_h(px(300.))
+                                .overflow_y_scroll()
+                                .children(rows),
+                        ),
                 )
-                .children(hint.map(|hint| {
-                    div()
-                        .px(px(8.))
-                        .pb(px(8.))
-                        .text_size(px(12.))
-                        .line_height(px(16.))
-                        .text_color(color("--text-muted"))
-                        .child(hint)
-                }))
-                .child(
-                    div()
-                        .id("slash-options-scroll")
-                        .max_h(px(300.))
-                        .overflow_y_scroll()
-                        .children(rows),
-                )
+                .child(cmd_bar)
                 .into_any_element(),
         )
     }

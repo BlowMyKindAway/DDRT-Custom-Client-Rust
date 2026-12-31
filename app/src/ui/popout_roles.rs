@@ -474,8 +474,25 @@ impl Root {
     }
 
     /// The roles the member has now, or `None` when the member is not known (nothing may be written then).
+    /// Falls back to `guild.my_roles` for the signed-in account so profile popout role removal works before
+    /// the member row is cached.
     fn known_member_roles(&self, guild: Id, user: Id) -> Option<Vec<Id>> {
-        known_roles(&self.stores, guild, user)
+        let is_me = self
+            .stores
+            .current_user
+            .as_ref()
+            .is_some_and(|me| me.id == user);
+        known_roles(&self.stores, guild, user).or_else(|| {
+            is_me
+                .then(|| {
+                    self.stores
+                        .guilds
+                        .iter()
+                        .find(|known| known.id == guild)
+                        .map(|known| known.my_roles.clone())
+                })
+                .flatten()
+        })
     }
 
     fn send_member_roles(&mut self, guild: Id, user: Id, roles: Vec<Id>) {

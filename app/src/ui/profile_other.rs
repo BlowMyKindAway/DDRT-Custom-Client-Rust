@@ -306,6 +306,9 @@ impl Root {
                                             "--interactive-icon-default"
                                         },
                                     ))
+                                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation();
+                                    })
                                     .on_mouse_up(
                                         gpui::MouseButton::Left,
                                         move |_, _, app: &mut gpui::App| {
