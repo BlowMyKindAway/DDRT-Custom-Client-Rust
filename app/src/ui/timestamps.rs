@@ -289,10 +289,9 @@ pub(super) fn intl_format(millis: i64, skeleton: &str) -> String {
     if let Some(text) = native::icu_format(dc_intl::locale(), millis, skeleton) {
         return text;
     }
-    let Some(time) = chrono::DateTime::from_timestamp_millis(millis) else {
+    let Some(local) = dc_state::local_time::local_ms(millis) else {
         return String::new();
     };
-    let local = time.with_timezone(&Local);
     match skeleton {
         "yMMMd" => local.format("%b %-d, %Y").to_string(),
         "Mdjm" => local.format("%-m/%-d, %-I:%M %p").to_string(),

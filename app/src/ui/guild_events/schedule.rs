@@ -334,9 +334,10 @@ fn ordinal(day: u32) -> String {
 
 /// `moment(text)` in the local zone: an RFC 3339 time of the API as the wall clock shows it.
 pub(super) fn local_time(text: &str) -> Option<NaiveDateTime> {
+    use dc_state::local_time::ToLocal as _;
     DateTime::parse_from_rfc3339(text)
         .ok()
-        .map(|time| time.with_timezone(&Local).naive_local())
+        .map(|time| time.to_local().naive_local())
 }
 
 /// `S`: `Tue Nov 10th · 2:00 PM`, with the year when it is not this one.

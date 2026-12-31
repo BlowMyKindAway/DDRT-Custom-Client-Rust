@@ -233,7 +233,7 @@ pub fn parse_iso(text: &str) -> Option<DateTime<chrono::Utc>> {
 
 /// An ISO 8601 time as the local wall-clock time.
 pub fn to_local(text: &str) -> Option<NaiveDateTime> {
-    parse_iso(text).map(|time| time.with_timezone(&Local).naive_local())
+    parse_iso(text).map(|time| crate::local_time::local(time).naive_local())
 }
 
 /// The local wall-clock time of a snowflake's creation (`extractTimestamp`).

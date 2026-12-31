@@ -266,7 +266,7 @@ pub(crate) fn format_timestamp(unix_secs: i64) -> String {
     let Some(dt) = DateTime::<Utc>::from_timestamp(unix_secs, 0) else {
         return String::new();
     };
-    dt.with_timezone(&Local)
+    dc_state::local_time::local(dt)
         .format("%Y-%m-%d %H:%M")
         .to_string()
 }

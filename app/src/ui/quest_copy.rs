@@ -95,7 +95,8 @@ pub fn format_short_date(iso: &str) -> String {
     DateTime::parse_from_rfc3339(iso)
         .ok()
         .map(|dt| {
-            let local = dt.with_timezone(&Local);
+            use dc_state::local_time::ToLocal as _;
+            let local = dt.to_local();
             format!("{}/{}/{}", local.month(), local.day(), local.year())
         })
         .unwrap_or_default()
@@ -106,7 +107,8 @@ pub fn format_month_day(iso: &str) -> String {
     DateTime::parse_from_rfc3339(iso)
         .ok()
         .map(|dt| {
-            let local = dt.with_timezone(&Local);
+            use dc_state::local_time::ToLocal as _;
+            let local = dt.to_local();
             format!("{}/{}", local.month(), local.day())
         })
         .unwrap_or_default()

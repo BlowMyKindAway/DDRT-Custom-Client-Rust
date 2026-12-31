@@ -13,7 +13,7 @@ use gpui::{Bounds, Context, Pixels, SharedString};
 pub(super) fn edited_tip(at: DateTime<Utc>) -> Option<Tip> {
     Some(
         Tip::body(
-            Body::Text(timestamps::full_time(at.with_timezone(&Local)).into()),
+            Body::Text(timestamps::full_time(dc_state::local_time::local(at)).into()),
             Side::Top,
         )
         .after(timestamps::DELAY_MS),

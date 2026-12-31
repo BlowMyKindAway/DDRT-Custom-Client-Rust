@@ -172,7 +172,7 @@ impl Root {
         );
         let when = event
             .start()
-            .map(|start| start_line(start.with_timezone(&Local), Local::now()))
+            .map(|start| start_line(dc_state::local_time::local(start), dc_state::local_time::local_now()))
             .unwrap_or_default();
         let description = dc_intl::format("PTebCR", &[("startTime", when.into())]);
         let interested = self.stores.scheduled_events.get_user_count(id, None);

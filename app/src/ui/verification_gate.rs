@@ -23,11 +23,14 @@ const STAFF: u64 = 1;
 /// `new Date("2022-12-02 00:00:00")`, local time, as milliseconds: members who joined before it keep their roles'
 /// exemption even where onboarding was ever enabled.
 fn onboarding_cutoff_ms() -> i64 {
-    use chrono::TimeZone;
-    chrono::Local
-        .with_ymd_and_hms(2022, 12, 2, 0, 0, 0)
-        .single()
-        .map_or(1_669_939_200_000, |at| at.timestamp_millis())
+    static CUTOFF: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+    *CUTOFF.get_or_init(|| {
+        use chrono::TimeZone;
+        chrono::Local
+            .with_ymd_and_hms(2022, 12, 2, 0, 0, 0)
+            .single()
+            .map_or(1_669_939_200_000, |at| at.timestamp_millis())
+    })
 }
 
 /// What module 834942 `I` reads.
