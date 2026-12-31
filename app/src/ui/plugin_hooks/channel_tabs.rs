@@ -962,7 +962,9 @@ impl Root {
                             let bch = bm.channel_id;
                             let bg = bm.guild_id;
                             let mentions = self.stores.read_states.mentions(bch);
+                            let unread = mentions == 0 && self.stores.is_unread(bch);
                             let indep = cfg.bookmarks_independent;
+                            let (_, bm_icon) = channel_label_and_icon(self, bg, bch);
                             Some(
                                 div()
                                     .id(SharedString::from(format!("ct-bm-{bi}")))
@@ -977,13 +979,35 @@ impl Root {
                                     .gap(px(4.))
                                     .text_size(px(11.))
                                     .text_color(color("--text-default"))
+                                    .child(icon(bm_icon, 13., "--interactive-icon-default"))
                                     .child(bm.name.clone())
-                                    .when(cfg.bookmark_notification_dot && mentions > 0, |row| {
+                                    .when(mentions > 0, |row| {
                                         row.child(
                                             div()
+                                                .debug_selector(move || format!("ct-bm-count-{bch}"))
+                                                .min_w(px(14.))
+                                                .px(px(4.))
+                                                .rounded(px(8.))
+                                                .flex()
+                                                .justify_center()
+                                                .bg(color("--status-danger"))
+                                                .text_size(px(10.))
+                                                .font_weight(FontWeight(700.))
+                                                .text_color(color("--white"))
+                                                .child(if mentions > 99 {
+                                                    "99+".to_owned()
+                                                } else {
+                                                    mentions.to_string()
+                                                }),
+                                        )
+                                    })
+                                    .when(unread, |row| {
+                                        row.child(
+                                            div()
+                                                .debug_selector(move || format!("ct-bm-unread-{bch}"))
                                                 .size(px(6.))
                                                 .rounded_full()
-                                                .bg(color("--status-danger")),
+                                                .bg(color("--text-strong")),
                                         )
                                     })
                                     .on_click(cx.listener(move |this, _, _, cx| {

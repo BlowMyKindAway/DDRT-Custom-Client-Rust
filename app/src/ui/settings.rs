@@ -1058,6 +1058,7 @@ fn badge(text: &'static str) -> impl IntoElement {
         .line_height(px(16.))
         .font_weight(FontWeight(600.))
         .text_color(color("--badge-primary-text"))
+        .whitespace_nowrap()
         .child(text)
 }
 
@@ -1074,11 +1075,35 @@ fn tile(icon_name: &str, background: &str, tint: &str) -> impl IntoElement {
 }
 
 /// `heading-xl/medium` with its note 4px under it, 20px of space, then a 1px spacer before the rows.
+/// Trailing decoration buttons sit 24px after the text and centred on it so text wraps before reaching them.
 fn category_header(
     title: &'static str,
     description: Runs,
     marker: Option<AnyElement>,
+    decoration: Option<AnyElement>,
 ) -> impl IntoElement {
+    let words = div()
+        .debug_selector(|| "settings-header-words".to_owned())
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .text_size(px(24.))
+                .line_height(px(32.))
+                .font_weight(FontWeight(500.))
+                .text_color(color("--text-strong"))
+                .child(div().min_w_0().child(dc_intl::tr(title))),
+        )
+        .when(!description.is_empty(), |this| {
+            // `runs_text` takes the link presses for the category `link_owner` named (Profile Privacy's Learn more).
+            this.child(render::runs_text(description, "--text-subtle"))
+        });
     div()
         .flex()
         .flex_col()
@@ -1086,21 +1111,10 @@ fn category_header(
             div()
                 .pb(px(20.))
                 .flex()
-                .flex_col()
-                .gap(px(4.))
-                .child(
-                    div()
-                        .text_size(px(24.))
-                        .line_height(px(32.))
-                        .font_weight(FontWeight(500.))
-                        .text_color(color("--text-strong"))
-                        .child(dc_intl::tr(title)),
-                )
-                .when(!description.is_empty(), |this| {
-                    // `runs_text` takes the link presses for the category `link_owner` named (Profile Privacy's
-                    // Learn more).
-                    this.child(render::runs_text(description, "--text-subtle"))
-                }),
+                .items_center()
+                .gap(px(24.))
+                .child(words)
+                .children(decoration),
         )
         // The spacer carries `data-settings-category-key`: the scroll-spy watches it.
         .child(div().relative().h(px(1.)).children(marker))
@@ -1111,7 +1125,7 @@ fn category(title: Option<&'static str>, rows: Vec<Row>) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .children(title.map(|title| category_header(title, &[], None)))
+        .children(title.map(|title| category_header(title, &[], None, None)))
         .child(
             div()
                 .flex()
@@ -1127,7 +1141,7 @@ fn category_marked(title: &'static str, marker: AnyElement, rows: Vec<Row>) -> A
     div()
         .flex()
         .flex_col()
-        .child(category_header(title, &[], Some(marker)))
+        .child(category_header(title, &[], Some(marker), None))
         .child(
             div()
                 .flex()

@@ -704,6 +704,13 @@ pub enum Request {
         route: String,
         bearer: String,
     },
+    /// [`Self::Rest`] for something nobody pressed: sent once so a 429 or refusal answers directly.
+    RestOnce {
+        key: String,
+        method: reqwest::Method,
+        route: String,
+        body: Option<Value>,
+    },
     /// `POST /interactions`: an application command run by hand.
     Interaction {
         body: Value,
@@ -1794,6 +1801,7 @@ impl Request {
             Request::GuildSettings { .. } => "GuildSettings",
             Request::DmSettings { .. } => "DmSettings",
             Request::Rest { .. } => "Rest",
+            Request::RestOnce { .. } => "RestOnce",
             Request::RestWithCaptcha { .. } => "RestWithCaptcha",
             Request::RestWithContext { .. } => "RestWithContext",
             Request::SoundboardSounds { .. } => "SoundboardSounds",
@@ -1855,6 +1863,7 @@ impl Request {
             | Request::EmojiCells(_)
             | Request::EmojiButtonSprites => Inert::Allow,
             Request::Rest { method, route, .. }
+            | Request::RestOnce { method, route, .. }
             | Request::RestWithCaptcha { method, route, .. }
             | Request::RestWithContext { method, route, .. } => {
                 // `POST /channels/{id}/post-data` is how the official forum list reads post previews; it changes nothing.
@@ -1932,6 +1941,7 @@ impl Request {
     fn inert_route(&self) -> String {
         let (method, route) = match self {
             Request::Rest { method, route, .. }
+            | Request::RestOnce { method, route, .. }
             | Request::RestWithCaptcha { method, route, .. }
             | Request::RestWithContext { method, route, .. } => {
                 (method.as_str(), route.as_str())
@@ -1996,7 +2006,9 @@ pub(crate) fn inert_refuses(request: &Request, updates: &mpsc::UnboundedSender<U
         Request::Rest { key, .. }
         | Request::RestWithCaptcha { key, .. }
         | Request::RestWithContext { key, .. } => key.clone(),
-        Request::RestForm { key, .. } | Request::CreatePost { key, .. } => Some(key.clone()),
+        Request::RestOnce { key, .. }
+        | Request::RestForm { key, .. }
+        | Request::CreatePost { key, .. } => Some(key.clone()),
         _ => None,
     };
     if let Some(key) = key {
@@ -4674,6 +4686,24 @@ pub async fn run(token: Token, updates: mpsc::UnboundedSender<Update>, requests:
                     None,
                     None,
                 );
+            }
+            Request::RestOnce {
+                key,
+                method,
+                route,
+                body,
+            } => {
+                let (client, updates) = (Arc::clone(&client), updates.clone());
+                tokio::spawn(async move {
+                    let body = match client.request_once(method, &route, body.as_ref()).await {
+                        Ok(value) => json!({"ok": true, "status": 200, "body": value}),
+                        Err(error) => {
+                            warn!("{} failed: {error}", dc_http::redact::url(&route));
+                            rest_failure_report(&error)
+                        }
+                    };
+                    let _ = updates.send(Update::Fetched { key, body });
+                });
             }
             Request::RestWithCaptcha {
                 key,
