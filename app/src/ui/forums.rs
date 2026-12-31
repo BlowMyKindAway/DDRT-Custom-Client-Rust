@@ -4226,6 +4226,7 @@ impl Root {
             let body = div().relative().flex().flex_1().min_h(px(0.)).child(list);
             let members = members.map(|frame| {
                 let panel = div()
+                    .relative()
                     .flex_none()
                     .w(px(frame.full_width))
                     .h_full()
@@ -4241,6 +4242,7 @@ impl Root {
                         .flex_col()
                         .when(!super::has_theme_panel_labels(), |p| p.overflow_hidden()),
                     )
+                    .child(self.member_width_handle(cx))
                     .into_any_element();
                 super::motion::side_panel::wrap(frame, panel)
             });
@@ -4281,6 +4283,7 @@ impl Root {
                     .child(list)
                     .when_some(members, |row, frame| {
                         let panel = div()
+                            .relative()
                             .flex_none()
                             .w(px(frame.full_width))
                             .h_full()
@@ -4294,6 +4297,7 @@ impl Root {
                                     .bg(color("--background-mod-subtle")),
                             )
                             .child(self.member_panel(cx))
+                            .child(self.member_width_handle(cx))
                             .into_any_element();
                         row.child(super::motion::side_panel::wrap(frame, panel))
                     }),

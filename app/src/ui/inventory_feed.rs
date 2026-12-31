@@ -938,7 +938,7 @@ impl Root {
             .when(first, |d| d.parity_with_border("inventory-card", 1.))
             .relative()
             .group(card_group)
-            .w(px(248.))
+            .w(px(248. + self.member_list_growth()))
             .h(px(70.))
             .flex_none()
             .p(px(8.))
@@ -1134,7 +1134,7 @@ impl Root {
         Some(
             div()
                 .flex_none()
-                .w(px(256.))
+                .w(px(256. + self.member_list_growth()))
                 .flex()
                 .flex_col()
                 .child(header)

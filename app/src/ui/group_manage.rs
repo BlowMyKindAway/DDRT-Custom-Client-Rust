@@ -906,7 +906,7 @@ impl Root {
         let count = self.stores.current_user.iter().count() + channel.recipients.len();
         let people = self.group_member_people();
         let density = self.ui_density();
-        let row_w = density.member_row_width();
+        let row_w = self.member_row_width();
         let space_xs = density.space_xs();
         let space_md = density.space_md();
         let mut rows = Vec::with_capacity(people.len());
@@ -1072,7 +1072,7 @@ impl Root {
                                         div().flex_none().h(px(56.)).pl(px(space_md)).pt(px(16.)).child(
                                             div()
                                                 .id("group-members-invite")
-                                                .w(px(density.member_list_width() - 32.))
+                                                .w(px(self.member_list_width() - 32.))
                                                 .h(px(40.))
                                                 .rounded(px(8.))
                                                 .flex()
@@ -1102,6 +1102,7 @@ impl Root {
                                 }),
                         ),
                 )
+                .child(self.member_width_handle(cx))
                 .into_any_element(),
         )
     }

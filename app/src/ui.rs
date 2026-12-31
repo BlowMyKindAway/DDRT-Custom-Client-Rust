@@ -461,6 +461,7 @@ mod icymi;
 mod incoming_call;
 mod member_safety;
 mod member_subscriptions;
+mod member_width;
 mod member_window;
 mod nitro_resubscribe;
 mod nitro_trials_picker;
@@ -1418,6 +1419,16 @@ pub(crate) fn channel_header_height() -> f32 {
         return 49.;
     }
     crate::themes::active_channel_header_height(theme()).unwrap_or(49.)
+}
+
+/// The width a CSS theme gives the member list (`--custom-member-list-width`).
+fn theme_member_list_width() -> Option<f32> {
+    if THEME_OVERRIDES_SUSPENDED.load(std::sync::atomic::Ordering::Relaxed)
+        || settings::client_theme::active().is_some()
+    {
+        return None;
+    }
+    crate::themes::active_member_list_width(theme())
 }
 
 /// The space a CSS theme keeps round the settings window (`--custom-viewport-padding`).
@@ -3000,6 +3011,8 @@ pub struct Root {
     sidebar_width_combined: f32,
     /// Active drag state for the sidebar resize handle: `(start_x, start_combined_width)`.
     sidebar_resizing: Option<(f32, f32)>,
+    /// Not in the pinned client: the width the member list was dragged to (`member_width.rs`).
+    member_width: member_width::MemberWidth,
     /// Trimmed READY snapshot used to keep persisted private channels in sync for instant cold starts.
     /// Compressed trimmed READY snapshot kept for live DM/settings cache updates without retaining a JSON DOM.
     cached_ready: start_cache::ReadyStore,
@@ -3740,6 +3753,7 @@ impl Root {
                     .unwrap_or(375.)
             },
             sidebar_resizing: None,
+            member_width: member_width::MemberWidth::load(),
             cached_ready: start_cache::ReadyStore::default(),
             last_ready_cache_save: None,
             wishlist_ids_cache: HashMap::new(),
@@ -8375,9 +8389,13 @@ impl Root {
         }
         let above = heights.above(built.start);
         let below = rows_total - heights.above(built.end);
+        // A placeholder's name bar follows the ~172px slot of the 264px list.
+        let bar_scale = 1. + self.member_list_growth() / 172.;
         let rows: Vec<AnyElement> = if all_rows.is_empty() && self.guild.is_some() {
             // Module 295160 (`placeholder_ks3kJR`, stylesheet 141504): placeholder rows while the member list loads.
-            (0..12).map(Self::member_placeholder_row).collect()
+            (0..12)
+                .map(|row| Self::member_placeholder_row(row, bar_scale))
+                .collect()
         } else {
             built
                 .map(|shown| {
@@ -8528,7 +8546,7 @@ impl Root {
                     );
                     let density = self.ui_density();
                     let height = density.member_row_height(activity.is_some()) - 2.;
-                    let row_w = density.member_row_width();
+                    let row_w = self.member_row_width();
                     let has_nameplate =
                         user.nameplate.is_some() && !plugin_hooks::declutter::hides_nameplate();
                     let text_width = Rc::new(std::cell::Cell::new(0.));
@@ -8873,7 +8891,7 @@ impl Root {
                         ))
                         .into_any_element()
                 }
-                MemberRow::Unknown => Self::member_placeholder_row(row_index),
+                MemberRow::Unknown => Self::member_placeholder_row(row_index, bar_scale),
             }})
             .collect()
         };
@@ -8921,9 +8939,9 @@ impl Root {
     /// One member-list loading placeholder row (module 295160 `h`, stylesheet 141504 `ks3kJR`): 32px circular
     /// avatar blob and a 14px rounded username bar (`40%..80%` width, deterministic by row index) in
     /// `--background-base-low`.
-    fn member_placeholder_row(row_index: usize) -> AnyElement {
+    fn member_placeholder_row(row_index: usize, bar_scale: f32) -> AnyElement {
         // Deterministic width in 68..136px (~40%..80% of the ~172px text slot) so rows never jitter across frames.
-        let width = 68. + ((row_index.wrapping_mul(37) + 19) % 69) as f32;
+        let width = (68. + ((row_index.wrapping_mul(37) + 19) % 69) as f32) * bar_scale;
         div()
             .flex_none()
             .h(px(42.))
@@ -11878,12 +11896,6 @@ impl Root {
         theme_layout()
             .and_then(|layout| layout.shell.rail_width)
             .unwrap_or_else(|| self.ui_density().rail_width())
-    }
-
-    /// "UI Density" (`uiDensity`, the `.density-*` classes of the root): the member list is 256px wide at Compact, 264px
-    /// by default and 268px at Spacious (`--custom-member-list-width`, stylesheet 419070).
-    fn member_list_width(&self) -> f32 {
-        self.ui_density().member_list_width()
     }
 
     /// Whether a server's member list stands beside the chat: a thread, the New Thread panel and search results take
@@ -22419,7 +22431,9 @@ impl Render for Root {
                     crate::plugins::revision(),
                     self.ui_density() as u8,
                     self.rail_width().to_bits(),
-                    self.member_list_width().to_bits(),
+                    // A drag of its edge redraws what stands beside the edge itself (`member_width.rs`).
+                    (!self.member_width.is_dragging())
+                        .then(|| self.member_list_width().to_bits()),
                     self.user_panel_height.map(|h| f32::from(h).to_bits()),
                     self.dm_profile_region_width(self.viewport.0, self.viewport.1)
                         .map(f32::to_bits),
@@ -23715,6 +23729,7 @@ impl Render for Root {
                                     if this.sidebar_resizing.is_some() {
                                         this.sidebar_resize_move(event, cx);
                                     }
+                                    this.member_width_move(event, cx);
                                     if this.thread_side_resizing() {
                                         if !event.dragging() {
                                             this.thread_side_resize_end(cx);
@@ -23754,6 +23769,7 @@ impl Render for Root {
                                     if this.sidebar_resizing.is_some() {
                                         this.sidebar_resize_end(cx);
                                     }
+                                    this.member_width_end(cx);
                                     if this.thread_side_resizing() {
                                         this.thread_side_resize_end(cx);
                                     }
@@ -24336,6 +24352,7 @@ impl Render for Root {
                                                         );
                                                         let separation = Self::member_list_separation();
                                                         let panel = div()
+                                                            .relative()
                                                             .flex_none()
                                                             .w(px(separation + member_w))
                                                             .h_full()
@@ -24367,6 +24384,7 @@ impl Render for Root {
                                                                     .into_any_element(),
                                                                 None => members,
                                                             })
+                                                            .child(self.member_width_handle(cx))
                                                             .into_any_element();
                                                         this.child(motion::side_panel::wrap(
                                                             frame, panel,

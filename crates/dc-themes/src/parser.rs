@@ -148,6 +148,8 @@ pub struct ResolvedTheme {
     pub top_bar_height: Option<f32>,
     /// The height of the page headers from `--custom-channel-header-height`, when the theme sets it.
     pub channel_header_height: Option<f32>,
+    /// The member list's width from `--custom-member-list-width`, when the theme sets it.
+    pub member_list_width: Option<f32>,
     /// The space round the settings window from `--custom-viewport-padding`, when the theme sets it on the app.
     pub viewport_padding: Option<f32>,
     /// Overridden corner radii from `--radius-*` variables, universal `border-radius`, and avatar/rail masks.
@@ -481,7 +483,7 @@ pub fn compile_stylesheets(sources: &[&str], base_theme: Theme) -> ResolvedTheme
     // midnight and system24 give 12px; a negative one is dropped and the height kept below 96px. When a theme fixes
     // a rotated horizontal rail onto the top bar, `--custom-app-top-bar-height` reserves space for that rail inside
     // Chromium's bar; gravecord keeps the horizontal rail in its own row, so the title bar stays stock height.
-    let own_length = |name: &str| {
+    let own_length = |name: &str, most: f32| {
         raw_vars
             .contains_key(name)
             .then(|| resolved_vars.get(name))
@@ -489,13 +491,17 @@ pub fn compile_stylesheets(sources: &[&str], base_theme: Theme) -> ResolvedTheme
             .map(String::as_str)
             .and_then(eval_length)
             .filter(|length| *length >= 0.)
-            .map(|length| length.min(96.))
+            .map(|length| length.min(most))
     };
     let top_bar_height = (!guilds_overlay_top_bar(&resolved_panel_props))
-        .then(|| own_length("--custom-app-top-bar-height"))
+        .then(|| own_length("--custom-app-top-bar-height", 96.))
         .flatten();
-    let channel_header_height = own_length("--custom-channel-header-height");
-    let viewport_padding = own_length("--custom-viewport-padding");
+    let channel_header_height = own_length("--custom-channel-header-height", 96.);
+    // The rows need 160px; a theme that takes the list away with a width of 0 leaves it at its own.
+    let member_list_width = own_length("--custom-member-list-width", 420.)
+        .filter(|width| *width > 0.)
+        .map(|width| width.max(160.));
+    let viewport_padding = own_length("--custom-viewport-padding", 96.);
 
     let custom_vars_count = resolved_vars.len();
     let resolved_tokens = tokens.len();
@@ -514,6 +520,7 @@ pub fn compile_stylesheets(sources: &[&str], base_theme: Theme) -> ResolvedTheme
         layout,
         top_bar_height,
         channel_header_height,
+        member_list_width,
         viewport_padding,
         radii,
         panel_labels,
