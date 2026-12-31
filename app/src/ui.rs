@@ -440,6 +440,7 @@ mod status_ring;
 #[cfg(feature = "capture")]
 pub(crate) use server_landing::FORCE_LANDING;
 mod accept_invite;
+mod activity_instance_embed;
 mod activity_invite_embed;
 mod app_test_mode;
 mod boost_uncancel;
@@ -9305,8 +9306,6 @@ impl Root {
 
     /// Builds `rows` for `channel` without touching the chat's list (the thread panel builds its own rows with it).
     fn rebuild_rows_only(&mut self) {
-        // Other rows: a link the pointer was last found over may be gone (`inline::middle_press_on_link`).
-        crate::inline::forget_link_under_pointer();
         self.request_invites();
         self.request_coded_links();
         self.request_gift_codes();
@@ -17062,10 +17061,10 @@ impl Root {
             element = element.on_link_aux_click(marks, move |piece, _, cx| {
                 if let Some(Some((url, label))) = links.get(piece).cloned() {
                     let _ = root.update(cx, |this, cx| {
-                        if event {
+                        if !event {
+                            this.middle_follow_link(&url, &label, cx);
+                        } else if links::middle_click_opens(links::Anchor::Link) {
                             this.follow_untrusted_link(&url, cx);
-                        } else {
-                            this.follow_link(&url, &label, cx);
                         }
                     });
                 }
@@ -18127,6 +18126,7 @@ impl Root {
                 self.activity_invite_embed(message, cx),
                 self.message_stickers(message.id, &sticker_items, cx),
                 self.message_components(message, cx),
+                self.activity_instance_embed(message, cx),
                 // `renderSafetySystemNotification` (module 679636): last of the accessories.
                 self.safety_system_notice(message, cx),
             ]

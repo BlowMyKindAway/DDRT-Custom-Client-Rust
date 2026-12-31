@@ -1218,6 +1218,10 @@ impl Root {
             .as_ref()
             .filter(|item| !item.is_video && playable)
             .and_then(|item| super::plugin_hooks::image_filename_tip(&item.url));
+        let original = item
+            .as_ref()
+            .filter(|item| !item.is_video && playable)
+            .map(|item| item.url.clone());
         let media_hit = item.map(|item| {
             if item.is_video || !super::menu::can_save_image(&item.url) {
                 super::menu::Hit::Video {
@@ -1291,6 +1295,7 @@ impl Root {
                         this.open_lightbox(&clicked, &open, cx);
                     }))
             })
+            .when_some(original, |this, url| self.middle_click_media(this, url, cx))
             .children(self.picture_loading(
                 &key,
                 !ready && !broken && !self.image_has_failed(&key),
@@ -1498,7 +1503,8 @@ impl Root {
                                 .ml(px(2.))
                                 .mr(px(4.))
                                 .when(playable, |this| {
-                                    this.cursor_pointer()
+                                    self.middle_click_link(this, open.as_str(), open.as_str(), cx)
+                                        .cursor_pointer()
                                         .hover(|style| style.opacity(1.))
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.follow_link(&open, &open, cx);
@@ -2025,7 +2031,7 @@ impl Root {
                     .child(inline_title);
                 if let Some(url) = embed_url.filter(|_| visible) {
                     let url = url.to_owned();
-                    wrapper
+                    self.middle_click_link(wrapper, url.as_str(), url.as_str(), cx)
                         .cursor_pointer()
                         .hover(|style| style.underline())
                         .on_click(

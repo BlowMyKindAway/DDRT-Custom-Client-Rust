@@ -27,9 +27,13 @@ use gpui::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, PlatformInput, Point,
     ScrollDelta, ScrollEvent, ScrollSource, Styled, TouchPhase, point, px,
 };
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Instant;
+
+thread_local! {
+    static TAKEN: Cell<bool> = const { Cell::new(false) };
+}
 
 /// `kNoMiddleClickAutoscrollRadius`.
 const RADIUS: f32 = 15.;
@@ -89,6 +93,17 @@ pub(super) fn velocity(distance: f32) -> f32 {
 /// What the fling scrolls in a millisecond for that velocity, in gpui's wheel sign (negative scrolls toward the end).
 pub(super) fn pixels_per_ms(distance: f32) -> f32 {
     velocity(distance) * CURVE_PER_MS
+}
+
+/// The middle press at `origin` is on an element whose middle click opens a link: the layer arms it, where there is one.
+pub(super) fn press_on_link(origin: Point<Pixels>) {
+    TAKEN.set(false);
+    crate::inline::middle_press_is_links(origin);
+}
+
+/// Whether the last middle press became an autoscroll, so its release is no click.
+pub(super) fn press_taken() -> bool {
+    TAKEN.get()
 }
 
 /// Blink's `MiddleClickAutoscrollCursor` for the pointer `away` from the press point.
@@ -235,6 +250,7 @@ fn listener(state: Shared) -> impl IntoElement {
                 if event.button == MouseButton::Middle
                     && !crate::inline::middle_press_on_link(event.position)
                 {
+                    TAKEN.set(true);
                     *down.borrow_mut() = Some(Autoscroll {
                         origin: event.position,
                         pointer: event.position,
@@ -288,7 +304,6 @@ fn listener(state: Shared) -> impl IntoElement {
                 if phase != DispatchPhase::Capture {
                     return;
                 }
-                crate::inline::forget_link_under_pointer();
                 let mut state = wheel.borrow_mut();
                 if state.as_ref().is_some_and(|auto| !auto.sending) {
                     *state = None;

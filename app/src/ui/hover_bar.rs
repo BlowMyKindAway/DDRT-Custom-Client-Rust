@@ -767,7 +767,7 @@ impl Root {
             pinned: message.pinned,
             can_start_thread,
             can_view_thread,
-            can_forward: FORWARDABLE.contains(&kind),
+            can_forward: FORWARDABLE.contains(&kind) && !message.extra.activity_instance,
             can_reply: REPLYABLE.contains(&kind) && !system_dm,
             can_edit,
             can_react,

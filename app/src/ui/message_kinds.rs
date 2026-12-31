@@ -547,7 +547,10 @@ impl Root {
         }
         let avatar = self.images.get(&self.guild_avatar_source(user).0).cloned();
         let (margin_left, spine_left, spine_width) = self.reply_spine_geometry(compact);
-        let hide_avatar = compact || self.is_blocked(user.id) || self.stores.is_ignored(user.id);
+        // `et`: a launched activity's line keeps the avatar in the compact view.
+        let hide_avatar = (compact && !message.extra.activity_instance)
+            || self.is_blocked(user.id)
+            || self.stores.is_ignored(user.id);
         let lead: AnyElement = if hide_avatar {
             command_slash_badge()
         } else {
@@ -666,7 +669,22 @@ impl Root {
         )
     }
 
-    /// `rg7U+C`'s runs: the name (`userHook`), the words, the command (`commandHook`), each 4px after a space.
+    /// The words of the bar: "{user} used {command}". For an activity another command than the entry point launched,
+    /// "{user} started an activity", whose last word opens the shelf in a channel this account can start one in.
+    pub(super) fn interaction_message(&self, message: &Message) -> &'static str {
+        let entry_point = Some(dc_state::message_kinds::COMMAND_TYPE_PRIMARY_ENTRY_POINT);
+        if !message.extra.activity_instance || message.extra.interaction_command_type == entry_point
+        {
+            "rg7U+C"
+        } else if self.activity_startable(message.channel_id) {
+            "kfV8WM"
+        } else {
+            "6FeSyT"
+        }
+    }
+
+    /// The runs of the bar's words: the name (`userHook`), the command (`commandHook`) or the word that opens the shelf
+    /// (`activityHook`), and the text between them, each 4px after a space.
     fn interaction_words(
         &self,
         message: &Message,
@@ -677,10 +695,11 @@ impl Root {
         let message_id = message.id;
         let channel_id = message.channel_id;
         let runs = dc_intl::format_runs(
-            "rg7U+C",
+            self.interaction_message(message),
             &[
                 ("userHook", dc_intl::Arg::from("user")),
                 ("commandHook", dc_intl::Arg::from("command")),
+                ("activityHook", dc_intl::Arg::from("activity")),
             ],
         );
         let mut gap = true;
@@ -704,6 +723,21 @@ impl Root {
                             .child(self.role_named(user, self.guild_display_name(user))),
                         cx,
                     ),
+                ),
+                Some("activityHook") => out.push(
+                    piece
+                        .id(SharedString::from(format!("activity-shelf-{message_id}")))
+                        .when(gap, |this| this.ml(px(4.)))
+                        .font_weight(FontWeight(500.))
+                        .text_color(color("--text-link"))
+                        .cursor_pointer()
+                        .hover(|style| style.underline())
+                        .child(dc_intl::t("YTgRvn"))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            cx.stop_propagation();
+                            this.open_activity_shelf(window, cx);
+                        }))
+                        .into_any_element(),
                 ),
                 Some("commandHook") => match super::command_popout::trigger_kind(message) {
                     super::command_popout::CommandTriggerKind::DataPopout => {

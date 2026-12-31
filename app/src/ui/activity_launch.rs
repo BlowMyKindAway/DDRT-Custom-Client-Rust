@@ -43,6 +43,13 @@ pub(crate) struct Instance {
     pub channel_id: Option<String>,
     pub guild_id: Option<String>,
     pub participants: Vec<Participant>,
+    /// Participants parsed as user ids.
+    pub(super) fn people(&self) -> Vec<Id> {
+        self.participants
+            .iter()
+            .filter_map(|p| p.user_id.parse().ok())
+            .collect()
+    }
 }
 
 /// The activity this session has open.
@@ -155,6 +162,13 @@ pub(crate) struct Activities {
 impl Activities {
     pub(super) fn dialog_open(&self) -> bool {
         self.dialog.is_some()
+    }
+
+    /// Whether the launch that is not answered yet is of `app` in `channel` (`getLaunchState`).
+    pub(super) fn is_launching_in(&self, channel: Id, app: &str) -> bool {
+        self.launching
+            .as_ref()
+            .is_some_and(|launching| launching.app == app && launching.channel == channel)
     }
 
     /// The page could not be created: say so.
@@ -637,11 +651,40 @@ impl Root {
         self.launch_go(app, cx);
     }
 
+    /// Join or start `app` specifically in `(guild, channel)` (used by launched-activity chat cards).
+    pub(super) fn launch_activity_at(
+        &mut self,
+        guild: Id,
+        channel: Id,
+        app: &str,
+        cx: &mut Context<Self>,
+    ) {
+        if self.activities.launching.is_some() {
+            return;
+        }
+        if let Some(running) = &self.activities.running {
+            if running.application_id == app {
+                return;
+            }
+            self.activities.dialog = Some(Dialog::Leave {
+                current: running.name.clone(),
+                next: app.to_owned(),
+            });
+            cx.notify();
+            return;
+        }
+        self.launch_go_at(guild, channel, app, cx);
+    }
+
     /// Join the running instance, or start one.
     fn launch_go(&mut self, app: &str, cx: &mut Context<Self>) {
         let Some((guild, channel)) = self.activity_target() else {
             return;
         };
+        self.launch_go_at(guild, channel, app, cx);
+    }
+
+    fn launch_go_at(&mut self, guild: Id, channel: Id, app: &str, cx: &mut Context<Self>) {
         let session = self.stores.session_id.clone().unwrap_or_default();
         self.activities.text_stage_minimized = false;
         self.activities.pip_hidden = false;

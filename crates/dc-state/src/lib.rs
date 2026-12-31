@@ -5200,6 +5200,12 @@ impl Stores {
         if let Some(files) = data["attachments"].as_array() {
             known.attachments = files.iter().filter_map(Attachment::from_value).collect();
         }
+        if data["application"].is_object()
+            || data["activity"].is_object()
+            || data["activity_instance"].is_object()
+        {
+            known.extra.update_activity(data);
+        }
     }
 
     /// `LOAD_MESSAGE_INTERACTION_DATA_SUCCESS` (module 596344): attaches fetched command data to one message.

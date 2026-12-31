@@ -314,7 +314,7 @@ impl Root {
     }
 
     /// The application record a collection holds for this app.
-    fn launcher_application(&self, id: &str) -> Option<Value> {
+    pub(super) fn launcher_application(&self, id: &str) -> Option<Value> {
         self.fetched
             .get(COLLECTIONS_KEY)?
             .as_array()?

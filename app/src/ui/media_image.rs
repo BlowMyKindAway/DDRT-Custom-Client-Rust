@@ -1067,6 +1067,9 @@ impl Root {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.open_lightbox(&clicked, &open_key, cx);
                     }))
+                    .when(!hidden && attachment.is_image(), |this| {
+                        self.middle_click_media(this, attachment.url.as_str(), cx)
+                    })
                     .on_mouse_up(
                         MouseButton::Right,
                         cx.listener(move |this, event: &gpui::MouseUpEvent, _, _| {

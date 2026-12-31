@@ -973,6 +973,9 @@ impl Root {
                         cx.stop_propagation();
                     }))
             })
+            .when(interactive && !video, |this| {
+                self.middle_click_media(this, media.url.as_str(), cx)
+            })
             .when_some(menu, |this, url| {
                 this.on_mouse_up(
                     gpui::MouseButton::Right,
@@ -1347,7 +1350,8 @@ impl Root {
             )
             .when(hidden, |this| this.invisible())
             .when(!hidden && !self.components.inert.get(), |this| {
-                this.on_click(cx.listener(move |this, _, _, cx| this.follow_link(&url, &label, cx)))
+                self.middle_click_link(this, url.as_str(), label.as_str(), cx)
+                    .on_click(cx.listener(move |this, _, _, cx| this.follow_link(&url, &label, cx)))
             })
             .into_any_element()
     }

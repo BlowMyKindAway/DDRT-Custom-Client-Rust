@@ -1064,8 +1064,23 @@ impl Root {
                     covered.extend(more_covered);
                 }
                 let root = root.clone();
+                let middle = root.clone();
+                let marks = links
+                    .iter()
+                    .enumerate()
+                    .map(|(piece, link)| {
+                        link.is_some() && covered.get(piece).copied().flatten().is_none()
+                    })
+                    .collect();
+                let anchors = links.clone();
                 crate::inline::inline(pieces, px(line))
                     .direction(crate::inline::Direction::AutoLeft)
+                    .on_link_aux_click(marks, move |piece, _, cx| {
+                        if let Some(Some((url, label))) = anchors.get(piece).cloned() {
+                            let _ = middle
+                                .update(cx, |this, cx| this.middle_follow_link(&url, &label, cx));
+                        }
+                    })
                     .on_piece_click(move |piece, _, cx| {
                         if let Some(spoiler) = covered.get(piece).copied().flatten() {
                             let _ = root.update(cx, |this, cx| this.reveal_spoiler(spoiler, cx));
