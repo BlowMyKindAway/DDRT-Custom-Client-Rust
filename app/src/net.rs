@@ -6471,6 +6471,21 @@ pub async fn run(token: Token, updates: mpsc::UnboundedSender<Update>, requests:
                             }
                         }
                     };
+                    let fetched = match fetched {
+                        Err((err, 415)) => {
+                            if let Some(png_url) = discord_emoji_png_fallback(&url) {
+                                let _slot = image_slots(&png_url).slot(lane, &key, &png_url).await;
+                                #[cfg(feature = "capture")]
+                                let retried = download_image(&client, &key, &png_url, asked).await;
+                                #[cfg(not(feature = "capture"))]
+                                let retried = download_image(&client, &key, &png_url).await;
+                                retried
+                            } else {
+                                Err((err, 415))
+                            }
+                        }
+                        other => other,
+                    };
                     if fetched.is_ok() {
                         crate::latency::image_bytes(&key, crate::latency::Source::Network);
                     }
@@ -6701,6 +6716,19 @@ pub(crate) fn is_refreshable_discord_attachment_url(url: &str) -> bool {
         || lower.starts_with("https://media.discordapp.net/attachments/")
         || lower.starts_with("https://cdn.discordapp.com/ephemeral-attachments/")
         || lower.starts_with("https://media.discordapp.net/ephemeral-attachments/")
+}
+
+fn discord_emoji_png_fallback(url: &str) -> Option<String> {
+    let (base, rest) = match url.find(['?', '#']) {
+        Some(idx) => (&url[..idx], &url[idx..]),
+        None => (url, ""),
+    };
+    let lower = base.to_ascii_lowercase();
+    if !lower.starts_with("https://cdn.discordapp.com/emojis/") || !lower.ends_with(".webp") {
+        return None;
+    }
+    let stem = &base[..base.len() - ".webp".len()];
+    Some(format!("{stem}.png{rest}"))
 }
 
 /// Applies refreshed `ex`/`is`/`hm` signature params from `POST /attachments/refresh-urls` while preserving

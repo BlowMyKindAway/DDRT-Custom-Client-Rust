@@ -718,6 +718,20 @@ pub(super) struct Pending {
     pub focused: Option<String>,
     /// Whether the Discord-style `Options` panel is shown when optional options remain.
     pub show_options: bool,
+    /// Highlighted row in the `Options` panel when navigating with Up/Down arrows.
+    pub options_selected: usize,
+    /// Whether the user moved into the `Options` panel with arrows (so Tab jumps to it).
+    pub options_navigated: bool,
+}
+
+fn unfilled_optional_options(pending: &Pending) -> Vec<Opt> {
+    let opt = focused_option(pending);
+    remaining_options(&pending.cmd, &pending.filled)
+        .into_iter()
+        .filter(|option| {
+            !option.required && opt.as_ref().is_none_or(|cur| cur.name != option.name)
+        })
+        .collect()
 }
 
 /// The option currently focused in `pending`: an explicit jump target if still unfilled, else [`current_option`].
@@ -1539,6 +1553,8 @@ impl Root {
             navigated: false,
             focused: None,
             show_options: true,
+            options_selected: 0,
+            options_navigated: false,
         });
         self.autocomplete.open = None;
         let text = text.to_owned();
@@ -1737,6 +1753,8 @@ impl Root {
         pending.selected = 0;
         pending.navigated = false;
         pending.show_options = true;
+        pending.options_selected = 0;
+        pending.options_navigated = false;
         self.slash.notice = None;
         self.composer
             .update(cx, |composer, _| composer.set_text(""));
@@ -1787,6 +1805,8 @@ impl Root {
         pending.selected = 0;
         pending.navigated = false;
         pending.focused = None;
+        pending.options_selected = 0;
+        pending.options_navigated = false;
         self.slash.notice = None;
         self.composer
             .update(cx, |composer, _| composer.set_text(""));
@@ -2220,19 +2240,59 @@ impl Root {
         match keys.key.as_str() {
             "up" | "down" => {
                 let count = self.pending_choices(cx).len();
-                if count == 0 {
+                if count > 0 {
+                    if let Some(pending) = self.slash.pending.as_mut() {
+                        pending.selected = if keys.key == "up" {
+                            (pending.selected + count - 1) % count
+                        } else {
+                            (pending.selected + 1) % count
+                        };
+                        pending.navigated = true;
+                    }
+                } else if let Some(pending) = self.slash.pending.as_mut()
+                    && pending.show_options
+                    && !matches!(focused_option(pending).map(|o| o.kind), Some(SUB_COMMAND))
+                {
+                    let opt_count = unfilled_optional_options(pending).len();
+                    if opt_count == 0 {
+                        return false;
+                    }
+                    let cur = pending.options_selected.min(opt_count - 1);
+                    pending.options_selected = if keys.key == "up" {
+                        (cur + opt_count - 1) % opt_count
+                    } else {
+                        (cur + 1) % opt_count
+                    };
+                    pending.options_navigated = true;
+                } else {
                     return false;
                 }
-                if let Some(pending) = self.slash.pending.as_mut() {
-                    pending.selected = if keys.key == "up" {
-                        (pending.selected + count - 1) % count
+            }
+            "tab" if !keys.modifiers.shift => {
+                let jump_target = self.slash.pending.as_ref().and_then(|pending| {
+                    let has_choices = focused_option(pending).is_some_and(|opt| {
+                        !self
+                            .option_choices(&opt, self.composer.read(cx).text())
+                            .is_empty()
+                    });
+                    if pending.show_options
+                        && !has_choices
+                        && self.composer.read(cx).text().is_empty()
+                        && (pending.options_navigated || pending.focused.is_none())
+                    {
+                        let opts = unfilled_optional_options(pending);
+                        let idx = pending.options_selected.min(opts.len().saturating_sub(1));
+                        opts.get(idx).map(|opt| opt.name.clone())
                     } else {
-                        (pending.selected + 1) % count
-                    };
-                    pending.navigated = true;
+                        None
+                    }
+                });
+                if let Some(target) = jump_target {
+                    self.jump_to_option(&target, cx);
+                } else {
+                    self.advance_pending(false, cx);
                 }
             }
-            "tab" if !keys.modifiers.shift => self.advance_pending(false, cx),
             "enter" if !keys.modifiers.shift => {
                 self.submit_pending(cx);
                 if std::mem::take(&mut self.slash.open_gif) {
@@ -3202,11 +3262,15 @@ impl Root {
             );
 
         if show_options_list {
+            let opt_selected = pending
+                .options_selected
+                .min(optional_rows.len().saturating_sub(1));
             let option_rows: Vec<AnyElement> = optional_rows
                 .into_iter()
                 .enumerate()
                 .map(|(index, option)| {
                     let target = option.name.clone();
+                    let is_selected = pending.options_navigated && index == opt_selected;
                     div()
                         .id(("slash-opt-jump", index))
                         .min_h(px(34.))
@@ -3218,6 +3282,7 @@ impl Root {
                         .justify_between()
                         .gap(px(12.))
                         .cursor_pointer()
+                        .when(is_selected, |row| row.bg(color("--background-mod-subtle")))
                         .hover(|row| row.bg(color("--background-mod-subtle")))
                         .child(
                             div()

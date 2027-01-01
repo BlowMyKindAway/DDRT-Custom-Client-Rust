@@ -2118,6 +2118,7 @@ impl Root {
                 .unwrap_or(0.0);
 
             let mut since_report = 7.0_f64;
+            let mut unenrolled_wait = 0u32;
             loop {
                 let active_still = this
                     .update(cx, |this, cx| {
@@ -2137,17 +2138,21 @@ impl Root {
                         if !still || auto_complete_blocked_in_run() {
                             return false;
                         }
-                        let completed = this
-                            .quests
-                            .store
-                            .quests
-                            .iter()
-                            .find(|q| q.id == quest_id)
-                            .is_some_and(Quest::is_completed);
-                        if completed {
+                        let quest = this.quests.store.quests.iter().find(|q| q.id == quest_id);
+                        if quest.is_some_and(Quest::is_completed) {
                             this.questify_stop_auto_complete(&quest_id, false, cx);
                             return false;
                         }
+                        let enrolled = quest.is_some_and(Quest::is_enrolled);
+                        if !enrolled {
+                            unenrolled_wait += 1;
+                            if unenrolled_wait >= 30 {
+                                this.questify_stop_auto_complete(&quest_id, true, cx);
+                                return false;
+                            }
+                            return true;
+                        }
+                        unenrolled_wait = 0;
                         if since_report >= 7.0 || progress >= target_adjusted {
                             since_report = 0.0;
                             let report_ts = progress.min(target_raw);
@@ -2203,6 +2208,7 @@ impl Root {
                 .unwrap_or(0.0);
 
             let mut since_beat = 60.0_f64;
+            let mut unenrolled_wait = 0u32;
             loop {
                 let keep_going = this
                     .update(cx, |this, cx| {
@@ -2240,6 +2246,16 @@ impl Root {
                                 return false;
                             }
                         }
+                        let enrolled = quest.is_some_and(Quest::is_enrolled);
+                        if !enrolled {
+                            unenrolled_wait += 1;
+                            if unenrolled_wait >= 30 {
+                                this.questify_stop_auto_complete(&quest_id, true, cx);
+                                return false;
+                            }
+                            return true;
+                        }
+                        unenrolled_wait = 0;
                         let finished = progress >= target;
                         if since_beat >= 60.0 || finished {
                             since_beat = 0.0;
@@ -2273,6 +2289,29 @@ impl Root {
             }
         })
         .detach();
+    }
+
+    pub(in crate::ui) fn questify_on_progress_response(
+        &mut self,
+        key: &str,
+        body: &Value,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let quest_id = key
+            .strip_prefix("questify:video:")
+            .or_else(|| key.strip_prefix("questify:heartbeat:"));
+        let Some(quest_id) = quest_id else {
+            return false;
+        };
+        if body["ok"].as_bool() != Some(true) {
+            let status = body["status"].as_u64().unwrap_or(0);
+            let code = body["body"]["code"].as_u64().unwrap_or(0);
+            if status == 403 || code == 260000 {
+                tracing::debug!(quest_id, status, code, "stopping quest auto-complete on 403");
+                self.questify_stop_auto_complete(quest_id, true, cx);
+            }
+        }
+        true
     }
 
     fn questify_run_activity_complete(&mut self, entry: AutoCompleteEntry, cx: &mut Context<Self>) {
