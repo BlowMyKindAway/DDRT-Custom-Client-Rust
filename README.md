@@ -16,7 +16,7 @@ Built for Discord Phoenix UI parity with Vencord-style Settings, 113 built-in pr
 ![Built with](https://img.shields.io/badge/Rust%20%2B%20GPUI-2b2b2b?style=flat-square&logo=rust&logoColor=white)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-2b2b2b?style=flat-square)
 
-<img src="docs/media/hero.webp" alt="DDRT native Discord client on Windows x64 showing server channels, message embeds, PasscodeLock toggle, and Quest watcher" width="100%">
+<img src="docs/media/ddrt.png" alt="DDRT native Discord client on Windows x64 showing server channels, message embeds, PasscodeLock toggle, and Quest watcher" width="100%">
 
 **[Why](#why-ddrt) · [Screenshots](#screenshots) · [Install](#install) · [Features](#features) · [Plugins](#built-in-plugins) · [Your data](#your-account-and-your-data) · [Status](#status) · [Building](#building-from-source) · [Community](#community) · [Credits](#credits-and-attributions)**
 
