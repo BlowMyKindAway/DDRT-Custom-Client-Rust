@@ -5263,6 +5263,9 @@ impl Root {
                     self.focus_mode_answered(serial, body["ok"].as_bool() == Some(true), cx);
                     return;
                 }
+                if self.member_role_answered(&key, &body, cx) {
+                    return;
+                }
                 self.rest_captcha_answered(&key, &body);
                 self.profile_answered(&key, &body);
                 if let Some(orig) = key.strip_prefix("attachment-refresh:") {
@@ -20555,8 +20558,13 @@ impl Root {
         } else {
             gpui::CursorStyle::IBeam
         };
+        let composer_placeholder = if self.slash.pending.is_some() {
+            String::new()
+        } else {
+            placeholder.clone()
+        };
         self.composer.update(cx, |composer, _| {
-            composer.set_placeholder(placeholder.clone());
+            composer.set_placeholder(composer_placeholder);
             composer.set_disabled(disabled);
         });
         let ping = self.reply_ping;

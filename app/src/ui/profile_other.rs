@@ -64,13 +64,14 @@ impl Root {
         self.profile_role_chip_list(self.guild?, user, strong, None, Some(cx))
     }
 
-    pub(super) fn profile_role_chips_for(
+    pub(super) fn profile_role_chips_in(
         &self,
         guild: Id,
         user: Id,
         strong: Hsla,
+        cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        self.profile_role_chip_list(guild, user, strong, None, None)
+        self.profile_role_chip_list(guild, user, strong, None, Some(cx))
     }
 
     pub(super) fn profile_role_chips_with_palette(
@@ -309,16 +310,15 @@ impl Root {
                                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
                                         cx.stop_propagation();
                                     })
-                                    .on_mouse_up(
-                                        gpui::MouseButton::Left,
-                                        move |_, _, app: &mut gpui::App| {
-                                            app.stop_propagation();
-                                            let _ = weak_remove.update(app, |this, cx| {
-                                                this.remove_member_role(guild_id, user, id, cx);
-                                            });
-                                        },
-                                    )
-                                    .on_click(|_, _, cx| cx.stop_propagation()),
+                                    .on_mouse_up(gpui::MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation();
+                                    })
+                                    .on_click(move |_, _, app: &mut gpui::App| {
+                                        app.stop_propagation();
+                                        let _ = weak_remove.update(app, |this, cx| {
+                                            this.remove_member_role(guild_id, user, id, cx);
+                                        });
+                                    }),
                             )
                         })
                 }))

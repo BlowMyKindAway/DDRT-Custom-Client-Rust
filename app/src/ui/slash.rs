@@ -714,6 +714,28 @@ pub(super) struct Pending {
     pub selected: usize,
     /// The arrows moved the highlight in the current option's list: Enter picks it rather than skipping the option.
     pub navigated: bool,
+    /// Explicitly chosen unfilled option (e.g. clicking an optional arg while a required arg is still empty).
+    pub focused: Option<String>,
+    /// Whether the Discord-style `Options` panel is shown when optional options remain.
+    pub show_options: bool,
+}
+
+/// The option currently focused in `pending`: an explicit jump target if still unfilled, else [`current_option`].
+fn focused_option(pending: &Pending) -> Option<Opt> {
+    if let Some(target) = pending.focused.as_deref() {
+        let options = active_options(&pending.cmd, &pending.filled);
+        let leaf = leaf_filled(&pending.filled);
+        if !options
+            .iter()
+            .any(|option| matches!(option.kind, SUB_COMMAND | SUB_COMMAND_GROUP))
+            && let Some(opt) = options.iter().find(|opt| {
+                opt.name == target && !leaf.iter().any(|step| step.opt.name == opt.name)
+            })
+        {
+            return Some(opt.clone());
+        }
+    }
+    current_option(&pending.cmd, &pending.filled)
 }
 
 /// The options now being asked: the command's, or those of the sub-command or group chosen so far.
@@ -1515,6 +1537,8 @@ impl Root {
             filled: Vec::new(),
             selected: 0,
             navigated: false,
+            focused: None,
+            show_options: true,
         });
         self.autocomplete.open = None;
         let text = text.to_owned();
@@ -1541,7 +1565,7 @@ impl Root {
             self.clear_slash_autocomplete();
             return;
         }
-        let Some(opt) = current_option(&pending.cmd, &pending.filled) else {
+        let Some(opt) = focused_option(pending) else {
             self.clear_slash_autocomplete();
             return;
         };
@@ -1590,7 +1614,7 @@ impl Root {
             .slash
             .pending
             .as_ref()
-            .and_then(|p| current_option(&p.cmd, &p.filled))
+            .and_then(focused_option)
             .map_or(STRING, |opt| opt.kind);
         let choices = data["choices"]
             .as_array()
@@ -1690,7 +1714,7 @@ impl Root {
             .collect()
     }
 
-    /// Moves the pending command to `target_name` by skipping preceding unfilled optional options.
+    /// Focuses `target_name` directly, even if an earlier required option is still empty.
     fn jump_to_option(&mut self, target_name: &str, cx: &mut Context<Self>) {
         let Some(pending) = self.slash.pending.as_mut() else {
             return;
@@ -1703,29 +1727,28 @@ impl Root {
             return;
         }
         let leaf = leaf_filled(&pending.filled);
-        let Some(target_pos) = options.iter().position(|opt| opt.name == target_name) else {
-            return;
-        };
-        let to_skip: Vec<Opt> = options[..target_pos]
+        if !options
             .iter()
-            .filter(|opt| {
-                !opt.required && !leaf.iter().any(|step| step.opt.name == opt.name)
-            })
-            .cloned()
-            .collect();
-        for opt in to_skip {
-            pending.filled.push(Filled {
-                opt,
-                value: Value::Null,
-                shown: String::new(),
-            });
+            .any(|opt| opt.name == target_name && !leaf.iter().any(|step| step.opt.name == opt.name))
+        {
+            return;
         }
+        pending.focused = Some(target_name.to_owned());
         pending.selected = 0;
         pending.navigated = false;
+        pending.show_options = true;
         self.slash.notice = None;
         self.composer
             .update(cx, |composer, _| composer.set_text(""));
         self.request_slash_autocomplete(cx);
+        cx.notify();
+    }
+
+    fn toggle_options_list(&mut self, cx: &mut Context<Self>) {
+        let Some(pending) = self.slash.pending.as_mut() else {
+            return;
+        };
+        pending.show_options = !pending.show_options;
         cx.notify();
     }
 
@@ -1734,7 +1757,7 @@ impl Root {
         let Some(pending) = &self.slash.pending else {
             return Vec::new();
         };
-        let Some(opt) = current_option(&pending.cmd, &pending.filled) else {
+        let Some(opt) = focused_option(pending) else {
             return Vec::new();
         };
         self.option_choices(&opt, self.composer.read(cx).text())
@@ -1746,7 +1769,7 @@ impl Root {
         let Some(pending) = self.slash.pending.as_mut() else {
             return;
         };
-        let Some(opt) = current_option(&pending.cmd, &pending.filled) else {
+        let Some(opt) = focused_option(pending) else {
             return;
         };
         // A chosen sub-command (or group) is recorded as the option it names.
@@ -1763,6 +1786,7 @@ impl Root {
         pending.filled.push(Filled { opt, value, shown });
         pending.selected = 0;
         pending.navigated = false;
+        pending.focused = None;
         self.slash.notice = None;
         self.composer
             .update(cx, |composer, _| composer.set_text(""));
@@ -1783,7 +1807,7 @@ impl Root {
             return;
         };
         let text = self.composer.read(cx).text().to_owned();
-        let current = current_option(&pending.cmd, &pending.filled);
+        let current = focused_option(pending);
         let Some(opt) = current else {
             if run {
                 self.run_pending(cx);
@@ -1806,6 +1830,7 @@ impl Root {
                 });
                 pending.selected = 0;
                 pending.navigated = false;
+                pending.focused = None;
             }
             if run {
                 self.finish_if_ready(cx);
@@ -1871,6 +1896,12 @@ impl Root {
         let Some(pending) = self.slash.pending.as_mut() else {
             return;
         };
+        if pending.focused.take().is_some() {
+            self.slash.notice = None;
+            self.request_slash_autocomplete(cx);
+            cx.notify();
+            return;
+        }
         match pending.filled.pop() {
             Some(step) => {
                 let text = step.shown;
@@ -2217,6 +2248,17 @@ impl Root {
                 }
             }
             "escape" => self.cancel_pending(cx),
+            "space" if self.composer.read(cx).text().is_empty() => {
+                let has_more = self.slash.pending.as_ref().is_some_and(|pending| {
+                    remaining_options(&pending.cmd, &pending.filled).len() > 1
+                });
+                if !has_more {
+                    return false;
+                }
+                if let Some(pending) = self.slash.pending.as_mut() {
+                    pending.show_options = true;
+                }
+            }
             "backspace" if self.composer.read(cx).text().is_empty() => self.back_pending(cx),
             _ => {
                 if let Some(pending) = self.slash.pending.as_mut() {
@@ -3013,7 +3055,7 @@ impl Root {
             );
         }
         let remaining = remaining_options(&pending.cmd, &pending.filled);
-        if let Some(opt) = current_option(&pending.cmd, &pending.filled)
+        if let Some(opt) = focused_option(pending)
             && !matches!(opt.kind, SUB_COMMAND)
         {
             chips.push(
@@ -3026,8 +3068,10 @@ impl Root {
             );
             let extra = remaining.len().saturating_sub(1);
             if extra > 0 {
+                let weak = self.weak.clone();
                 chips.push(
                     div()
+                        .id("slash-more-options")
                         .ml(px(2.))
                         .mr(px(4.))
                         .pl(px(6.))
@@ -3035,7 +3079,15 @@ impl Root {
                         .border_color(color("--border-subtle"))
                         .text_size(px(13.))
                         .text_color(color("--text-muted"))
+                        .cursor_pointer()
+                        .hover(|s| s.text_color(color("--text-default")))
                         .child(format!("+{extra} more"))
+                        .on_mouse_down(MouseButton::Left, move |_, _, app| {
+                            app.stop_propagation();
+                            let _ = weak.update(app, |this, cx| {
+                                this.toggle_options_list(cx);
+                            });
+                        })
                         .into_any_element(),
                 );
             }
@@ -3052,11 +3104,12 @@ impl Root {
     }
 
     /// The list under the chips while an option takes a pick, with the option's description and any notice.
-    /// When optional options remain and no choice list is active, shows the Discord-style `Options` panel above
-    /// the command summary bar so clicking any optional option jumps straight to it.
+    /// Shows the Discord-style `Options` panel whenever unfilled optional options remain and no choice list is
+    /// active (even while a required option like `prompt` is still empty), so clicking any optional option jumps
+    /// straight to it.
     pub(super) fn option_popup(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let pending = self.slash.pending.as_ref()?;
-        let opt = current_option(&pending.cmd, &pending.filled);
+        let opt = focused_option(pending);
         let remaining = remaining_options(&pending.cmd, &pending.filled);
         let choices = opt
             .as_ref()
@@ -3069,12 +3122,22 @@ impl Root {
                 .filter(|opt| !opt.description.is_empty())
                 .map(|opt| opt.description.clone())
         };
-        let show_options_list = missing_required(&pending.cmd, &pending.filled).is_none()
+        let optional_rows: Vec<Opt> = remaining
+            .into_iter()
+            .filter(|option| {
+                !option.required && opt.as_ref().is_none_or(|cur| cur.name != option.name)
+            })
+            .collect();
+        let show_options_list = pending.show_options
             && choices.is_empty()
-            && !remaining.is_empty()
+            && !optional_rows.is_empty()
             && !matches!(opt.as_ref().map(|o| o.kind), Some(SUB_COMMAND));
 
-        if !show_options_list && choices.is_empty() && hint.is_none() && pending.cmd.description.is_empty() {
+        if !show_options_list
+            && choices.is_empty()
+            && hint.is_none()
+            && pending.cmd.description.is_empty()
+        {
             return None;
         }
 
@@ -3139,12 +3202,11 @@ impl Root {
             );
 
         if show_options_list {
-            let option_rows: Vec<AnyElement> = remaining
+            let option_rows: Vec<AnyElement> = optional_rows
                 .into_iter()
                 .enumerate()
                 .map(|(index, option)| {
                     let target = option.name.clone();
-                    let is_current = opt.as_ref().is_some_and(|c| c.name == option.name);
                     div()
                         .id(("slash-opt-jump", index))
                         .min_h(px(34.))
@@ -3156,7 +3218,6 @@ impl Root {
                         .justify_between()
                         .gap(px(12.))
                         .cursor_pointer()
-                        .when(is_current, |row| row.bg(color("--background-mod-subtle")))
                         .hover(|row| row.bg(color("--background-mod-subtle")))
                         .child(
                             div()
@@ -3221,10 +3282,38 @@ impl Root {
                         div()
                             .id("slash-options-scroll")
                             .p(px(6.))
-                            .max_h(px(280.))
+                            .max_h(px(220.))
                             .overflow_y_scroll()
                             .children(option_rows),
                     )
+                    .when_some(opt.as_ref(), |panel, active| {
+                        panel.child(
+                            div()
+                                .px(px(12.))
+                                .py(px(8.))
+                                .border_t_1()
+                                .border_color(color("--border-faint"))
+                                .flex()
+                                .flex_col()
+                                .gap(px(2.))
+                                .child(
+                                    div()
+                                        .text_size(px(13.))
+                                        .font_weight(FontWeight(600.))
+                                        .text_color(color("--text-default"))
+                                        .child(active.name.clone()),
+                                )
+                                .when_some(hint.clone(), |col, text| {
+                                    col.child(
+                                        div()
+                                            .text_size(px(12.))
+                                            .line_height(px(16.))
+                                            .text_color(color("--text-muted"))
+                                            .child(text),
+                                    )
+                                }),
+                        )
+                    })
                     .child(cmd_bar)
                     .into_any_element(),
             );

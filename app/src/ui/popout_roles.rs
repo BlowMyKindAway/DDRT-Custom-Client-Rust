@@ -4,7 +4,7 @@
 //! `updateMemberRoles`). Frames: menus2/self-popout-add-role.
 
 use super::keyboard::Layer;
-use super::{Root, color, editor_style, icon, member_actions};
+use super::{Root, color, editor_style, icon};
 use crate::editor::{Editor, EditorEvent};
 use crate::parity::Parity;
 use dc_state::{Id, permissions};
@@ -12,7 +12,6 @@ use gpui::{
     Anchor, AnyElement, Context, Entity, Focusable, IntoElement, ScrollHandle, Subscription,
     Window, anchored, deferred, div, point, prelude::*, px, rgb,
 };
-use serde_json::json;
 
 /// The open Add Role picker.
 pub(super) struct Picker {
@@ -34,6 +33,7 @@ struct Entry {
 }
 
 /// The member's role list after `role` is given (`i.includes(e)||(i=[...i,e])`).
+#[cfg(test)]
 fn with_role(mut roles: Vec<Id>, role: Id) -> Vec<Id> {
     if !roles.contains(&role) {
         roles.push(role);
@@ -42,6 +42,7 @@ fn with_role(mut roles: Vec<Id>, role: Id) -> Vec<Id> {
 }
 
 /// The roles of a member the store holds; `None` for a member it does not know.
+#[cfg(test)]
 fn known_roles(stores: &dc_state::Stores, guild: Id, user: Id) -> Option<Vec<Id>> {
     stores
         .members
@@ -50,6 +51,7 @@ fn known_roles(stores: &dc_state::Stores, guild: Id, user: Id) -> Option<Vec<Id>
 }
 
 /// The member's role list after `role` is taken (`filter(e=>e!==t.id)`).
+#[cfg(test)]
 fn without_role(roles: Vec<Id>, role: Id) -> Vec<Id> {
     roles.into_iter().filter(|id| *id != role).collect()
 }
@@ -304,7 +306,14 @@ impl Root {
                                         "--interactive-icon-default"
                                     },
                                 ))
+                                .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
+                                    cx.stop_propagation();
+                                })
+                                .on_mouse_up(gpui::MouseButton::Left, |_, _, cx| {
+                                    cx.stop_propagation();
+                                })
                                 .on_click(cx.listener(move |this, _, _, cx| {
+                                    cx.stop_propagation();
                                     this.remove_member_role(guild, user, role, cx);
                                 })),
                         )
@@ -443,7 +452,7 @@ impl Root {
         cx.notify();
     }
 
-    /// A role of the picker chosen: the list goes back with it added, and the picker closes (`onSelect` `y`).
+    /// Adds one role with `PUT /guilds/:g/members/:u/roles/:r` so managed roles and stale caches cannot fail it.
     pub(super) fn add_member_role(
         &mut self,
         guild: Id,
@@ -452,14 +461,17 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         self.close_layer(Layer::RolePicker, cx);
-        // The request carries the whole list: without the member's known roles it would replace them all.
-        if let Some(roles) = self.known_member_roles(guild, user) {
-            self.send_member_roles(guild, user, with_role(roles, role));
-        }
+        self.apply_local_role(guild, user, role, true);
+        let _ = self.requests.send(crate::net::Request::Rest {
+            key: Some(format!("role-mod:{guild}:{user}:{role}:add")),
+            method: reqwest::Method::PUT,
+            route: format!("/guilds/{guild}/members/{user}/roles/{role}"),
+            body: None,
+        });
         cx.notify();
     }
 
-    /// The chip's X: the list goes back without the role (`F` of module 166005).
+    /// Removes one role with `DELETE /guilds/:g/members/:u/roles/:r` so managed roles and stale caches cannot fail it.
     pub(super) fn remove_member_role(
         &mut self,
         guild: Id,
@@ -467,42 +479,77 @@ impl Root {
         role: Id,
         cx: &mut Context<Self>,
     ) {
-        if let Some(roles) = self.known_member_roles(guild, user) {
-            self.send_member_roles(guild, user, without_role(roles, role));
-        }
+        tracing::debug!(guild, user, role, "removing member role");
+        self.apply_local_role(guild, user, role, false);
+        let _ = self.requests.send(crate::net::Request::Rest {
+            key: Some(format!("role-mod:{guild}:{user}:{role}:rm")),
+            method: reqwest::Method::DELETE,
+            route: format!("/guilds/{guild}/members/{user}/roles/{role}"),
+            body: None,
+        });
         cx.notify();
     }
 
-    /// The roles the member has now, or `None` when the member is not known (nothing may be written then).
-    /// Falls back to `guild.my_roles` for the signed-in account so profile popout role removal works before
-    /// the member row is cached.
-    fn known_member_roles(&self, guild: Id, user: Id) -> Option<Vec<Id>> {
+    fn apply_local_role(&mut self, guild: Id, user: Id, role: Id, add: bool) {
+        if let Some(mut member) = self.stores.members.get(guild, user).cloned() {
+            if add {
+                if !member.roles.contains(&role) {
+                    member.roles.push(role);
+                }
+            } else {
+                member.roles.retain(|id| *id != role);
+            }
+            self.stores.members.upsert(guild, member);
+        }
         let is_me = self
             .stores
             .current_user
             .as_ref()
             .is_some_and(|me| me.id == user);
-        known_roles(&self.stores, guild, user).or_else(|| {
-            is_me
-                .then(|| {
-                    self.stores
-                        .guilds
-                        .iter()
-                        .find(|known| known.id == guild)
-                        .map(|known| known.my_roles.clone())
-                })
-                .flatten()
-        })
+        if is_me
+            && let Some(known) = self.stores.guilds.iter_mut().find(|g| g.id == guild)
+        {
+            if add {
+                if !known.my_roles.contains(&role) {
+                    known.my_roles.push(role);
+                }
+            } else {
+                known.my_roles.retain(|id| *id != role);
+            }
+        }
     }
 
-    fn send_member_roles(&mut self, guild: Id, user: Id, roles: Vec<Id>) {
-        let list: Vec<String> = roles.iter().map(ToString::to_string).collect();
-        let _ = self.requests.send(member_actions::member_patch(
-            guild,
-            user,
-            "roles",
-            json!(list),
-        ));
+    pub(super) fn member_role_answered(
+        &mut self,
+        key: &str,
+        body: &serde_json::Value,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(rest) = key.strip_prefix("role-mod:") else {
+            return false;
+        };
+        if body["ok"].as_bool() == Some(true) {
+            return true;
+        }
+        let mut parts = rest.split(':');
+        if let (Some(guild), Some(user), Some(role), Some(action)) = (
+            parts.next().and_then(|s| s.parse::<Id>().ok()),
+            parts.next().and_then(|s| s.parse::<Id>().ok()),
+            parts.next().and_then(|s| s.parse::<Id>().ok()),
+            parts.next(),
+        ) {
+            tracing::warn!(
+                guild,
+                user,
+                role,
+                action,
+                status = body["status"].as_u64().unwrap_or(0),
+                "member role update failed; reverting optimistic state"
+            );
+            self.apply_local_role(guild, user, role, action == "rm");
+            cx.notify();
+        }
+        true
     }
 
     /// The picker over the popout (`container_7in7_8`, 268 wide): the search field and the roles, above the list's
@@ -840,6 +887,7 @@ pub(crate) fn visible_role_count(estimated_widths: &[f32], container_width: f32)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn an_unknown_member_has_no_list_to_write_back() {
