@@ -16,7 +16,7 @@ Built for Discord Phoenix UI parity with Vencord-style Settings, 113 built-in pr
 ![Built with](https://img.shields.io/badge/Rust%20%2B%20GPUI-2b2b2b?style=flat-square&logo=rust&logoColor=white)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-2b2b2b?style=flat-square)
 
-<img src="docs/media/ddrt.png" alt="DDRT native Discord client on Windows x64 showing server channels, message embeds, PasscodeLock toggle, and Quest watcher" width="100%">
+<img src="docs/media/ddrt.png" alt="Discord Developer Rust Tool version 0.7.1 banner" width="100%">
 
 **[Why](#why-ddrt) · [Screenshots](#screenshots) · [Install](#install) · [Features](#features) · [Plugins](#built-in-plugins) · [Your data](#your-account-and-your-data) · [Status](#status) · [Building](#building-from-source) · [Community](#community) · [Credits](#credits-and-attributions)**
 
@@ -36,12 +36,8 @@ UI framework of the Zed editor.
 
 - **Native, not a wrapper.** One program (`ddrt.exe`) with a compact native installer (`ddrt-win-x64-setup.exe`). No Chromium, no Node, no web page
   behind the interface.
-- **Low memory use (upstream baseline measurements).** No `SetProcessWorkingSetSize` page-out tricks. On a recorded account replay
-  (untrimmed focused working set, 0 plugins), upstream 0.5.0 starts at **30.9 MiB** (`32.4 MB`) and settles at **40.8 MiB**
-  (`42.8 MB`) idle, compared to **74.7 MB** on Discord Phoenix 2.0.2 and **141.6 MB** on upstream 0.4. On a real
-  logged-in 19-server account (901 channels, 19k member rows, photo browsing, Shop and Discover), upstream 0.5.0 stays around
-  **60.7 to 66.1 MiB** with 0 plugins and **73.7 to 85.7 MiB** with **155 plugins enabled**, and occluded windows draw
-  **0 frames/min**.
+- **Memory use.** Usage depends on your account and enabled plugins. Upstream gravecord measurements, which are not
+  DDRT benchmarks, are in [docs/benchmarks.md](docs/benchmarks.md).
 - **It looks like Discord, because it is measured against Discord.** Every screen is compared element by element
   against captures of a pinned official build (desktop 1.0.9267, web build 667580). Stores, actions, routes and
   strings keep their official names.
@@ -51,58 +47,13 @@ UI framework of the Zed editor.
   supports podcasts and shared-server listeners, and includes a native status bar with re-sync and device picker controls.
 - **113 built-in themes + live QuickCSS.** Preloaded with 113 preset `.theme.css` files alongside the BetterDiscord theme store, category filters (`Dark`, `Frosted`, `Anime`, `Minimal`, `Light`), color swatches, legacy variable fallbacks, and automatic contrast protection over custom wallpapers.
 - **336 plugins built in.** Native Rust implementations compiled into the client (Vencord, Equicord, and DDRT modules). Nothing is
-  injected and nothing is patched, so a Discord update cannot break them. All of them are off until you turn them on (except MessageClickActions).
+  injected and nothing is patched, so a Discord app update cannot break a client patch, though changes to Discord's
+  API or protocol can still affect features. All of them are off until you turn them on (except MessageClickActions).
 - **Nothing phones home.** There is no DDRT server, account or analytics. It talks to Discord, and to GitHub
   for updates.
 
 Web content that has to stay web content (Activities, the captcha, embedded video players) runs in a separate
 WebView2 host. Everything else is native.
-
-### Memory and footprint (upstream baseline)
-
-All numbers below were measured on the upstream codebase on the same Windows machine using `GetProcessMemoryInfo`, `VirtualQueryEx` and
-`Win32_PerfRawData_PerfProc_Process.WorkingSetPrivate`. Windows Task Manager displays binary `MiB` labeled as "MB".
-Both replay and real multi-server account figures are shown separately below with no `SetProcessWorkingSetSize(-1, -1)`
-trimming.
-
-**1. Real multi-server account (19 servers, 901 channels, ~19k member rows, untrimmed `MiB`):**
-
-| Stage | 0 plugins (PWS) | 0 plugins (Commit / Heap) | 155 plugins enabled (PWS) | 155 plugins (Commit / Heap) |
-| - | -: | -: | -: | -: |
-| Fresh start (1 channel) | **62.0 MiB** *(was 72.2)* | 120.6 / 27.3 MiB | **73.7 MiB** *(was 83.5)* | 136.1 / 33.1 MiB |
-| Active browse (4 photo channels) | **60.7 MiB** *(was 93.2, -35%)* | 125.0 / 21.7 MiB | **85.7 MiB** *(was 137.4, -38%)* | 156.9 / 50.4 MiB |
-| Live Shop open (peak screen) | 114.4 MiB *(was 121.5)* | 192.2 / 61.8 MiB | 136.4 MiB *(was 199.8, -32%)* | 220.0 / 93.5 MiB |
-| After Shop + Discover | **76.4 MiB** *(was 116.9, -35%)* | 140.1 / 36.5 MiB | **92.6 MiB** *(was 173.8, -47%)* | 180.3 / 63.0 MiB |
-| Idle 30 s | **66.1 MiB** *(was 95.2, -31%)* | 134.7 / 34.5 MiB | **80.2 MiB** *(was 143.1, -44%)* | 154.7 / 49.1 MiB |
-| Unfocused | **65.3 MiB** *(was 90.4, -28%)* | 131.3 / 30.7 MiB | **82.1 MiB** *(was 136.8, -40%)* | 151.6 / 45.0 MiB |
-| Session peak commit | - | **297.4 MiB** *(was 375.4)* | - | **312.2 MiB** *(was 457.2, -32%)* |
-
-**2. Recorded account replay (0 plugins, focused, untrimmed):**
-
-| Client | Private Working Set | Private Commit (`PrivateUsage`) | `MEM_PRIVATE` | Peak Commit |
-| - | -: | -: | -: | -: |
-| **Upstream 0.5.0** (fresh start) | **30.9 MiB** *(32.4 MB)* | - | - | - |
-| **Upstream 0.5.0** (post-browse idle) | **40.8 MiB** *(42.8 MB)* | **100.2 MiB** *(105.1 MB)* | **59.0 MiB** *(61.8 MB)* | **218.5 MiB** *(229.1 MB)* |
-| **Discord Phoenix 2.0.2** (focused) | 74.7 MB | - | - | - |
-| **Upstream before 0.5.0 memory work** | 97.0 MiB *(101.7 MB)* | 219.3 MiB *(230.0 MB)* | 176.2 MiB *(184.8 MB)* | 633.8 MiB *(664.6 MB)* |
-| **Upstream 0.4** (focused) | 141.6 MB | - | - | - |
-
-**3. Unauthenticated login screen (isolated `AppData`, 60 s open) and package size:**
-
-| Metric | **Upstream 0.5.0** | **RustCord v0.4.45** *(tested locally)* |
-| - | -: | -: |
-| Installer (`.exe`) | ~44.7 MB *(42.6 MiB)* | **19.6 MB** |
-| Unpacked `.exe` *(includes 7 MiB DeepFilterNet 3 model)* | 146.7 MB *(139.9 MiB)* | **48.5 MB** |
-| Built-in plugins *(counted in source)* | **328** | 22 |
-| First visible window *(warm / cold)* | **0.23 s** / 1.63 s | 0.74 s / **1.18 s** |
-| Child processes on login | **0** *(native login)* | **7** `msedgewebview2.exe` *(266.2 to 268.7 MiB PWS, 365.5 to 367.1 MiB commit)* |
-| Main process Private Working Set (60 s) | 46.5 MiB *(48.8 MB, untrimmed)* | 3.8 to 4.0 MiB *(calls `SetProcessWorkingSetSize(-1, -1)`)* |
-| Main process `MEM_PRIVATE` (60 s, excl. children) | **64.4 MiB** *(67.5 MB)* | 78.5 MiB *(82.3 MB)* |
-| Main process `PrivateUsage` commit (60 s, excl. children) | 105.7 MiB *(110.8 MB)* | **90.3 MiB** *(94.7 MB)* |
-| **Total process-tree Private Working Set (60 s)** | **46.5 MiB** *(48.8 MB)* | 270.1 to 272.5 MiB *(5.8x higher)* |
-| **Total process-tree Commit (60 s)** | **105.7 MiB** *(110.8 MB)* | 455.8 to 457.4 MiB *(4.3x higher)* |
-
-*(RustCord uses WebView2 for its login screen, captchas and embeds; its login WebView2 closes after sign-in. Logged-in RAM numbers for RustCord are omitted because it has no local replay server and this table only lists numbers measured directly on identical workloads.)*
 
 ## Screenshots
 
@@ -199,22 +150,25 @@ analytics service, so there is nothing of yours collected by DDRT.
 - **Updates:** an installed copy downloads updates from GitHub over HTTPS, and runs one only if it matches GitHub's
   checksum and is signed with the project's Ed25519 release key, which is built into the app (see
   [Automatic updates](#automatic-updates)).
-- **What the signature proves:** who published the build, not which source it came from. Releases are built by the
-  maintainer, not on a public build server.
+- **What the signature proves:** who signed the build, not which source it came from.
 - **Which commit a build says it is:** every build is stamped with the git commit it was built from, and marked
   `dirty` when its source had uncommitted changes. The settings sidebar shows it next to the version, for example
   `0.1.0 (1a2b3c4) (x64)`, and every `panic.log` entry names it. `cargo xtask package` refuses to make a release from
   a working tree with changes or from a commit that is on neither `integration` nor `main`, and prints the commit,
   which the release notes give. The stamp says which source a release claims; it does not prove it.
-- **Builds made on GitHub:** automated release workflows ([Windows](.github/workflows/ddrt-windows.yml) / [Linux](.github/workflows/ddrt-linux.yml)) build and package Windows and Linux installers under
-  [Releases](https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/releases). Release workflows sign setups with the repository's Ed25519 key when configured so installed copies can self-update directly. GitHub signs a build provenance attestation recording which commit and workflow each artifact came from; check it with the [GitHub CLI](https://cli.github.com):
+- **Release workflows:** the [Windows](.github/workflows/ddrt-windows.yml) and [Linux](.github/workflows/ddrt-linux.yml)
+  workflows build packages for the [Releases](https://github.com/BlowMyKindAway/DDRT-Custom-Client-Rust/releases) page.
+  The Windows setup is signed only when the repository's release key is configured. These two workflows do not record a
+  build provenance attestation.
+- **Attested test builds:** the manual [build.yml](.github/workflows/build.yml) workflow records which commit and
+  workflow produced each file. Its files are unsigned, for testing only, and are not published on the Releases page.
+  Check one with the [GitHub CLI](https://cli.github.com):
 
   ```bash
-  gh attestation verify ddrt-win-x64-setup.exe --repo BlowMyKindAway/DDRT-Custom-Client-Rust \
+  gh attestation verify <downloaded-file> --repo BlowMyKindAway/DDRT-Custom-Client-Rust \
     --source-digest <commit>
   ```
 
-  Manual `build.yml` runs without the release key are marked unsigned for testing only; installed copies only apply setups signed with `app/src/release_key.rs`.
 - **How to be sure:** [build it from source](#building-from-source) yourself, from the commit a release names.
 
 ## Built-in plugins
@@ -223,8 +177,8 @@ DDRT ships native ports of popular [Vencord](https://github.com/Vendicated/Venco
 [Equicord](https://github.com/Equicord/Equicord) plugins alongside DDRT modules:
 
 - **How they are built:** they are rewritten in Rust and compiled into the client. There is no injection, no mod
-  loader and no patching of Discord's code, so a Discord update cannot break them the way it breaks a client-mod
-  patch. They update with the app.
+  loader and no patching of Discord's code, so they do not depend on client-mod patches, though changes to Discord's
+  API or protocol can still affect them. They update with the app.
 - **Defaults:** every plugin is off until you turn it on in **Settings > DDRT Settings > Plugins**. The one exception is
   MessageClickActions, which provides double-click to edit.
 - **Turning them all off:** the master switch at the top of the Plugins page turns every plugin off at once.
@@ -840,7 +794,7 @@ is kept in a file only the user can read.
 
 | command | what it does |
 | - | - |
-| `package` | Builds the installer `ddrt-setup.exe` and a portable folder in `ddrt-dist` next to the repository. `--channel nightly` builds a tester build. |
+| `package` | Builds the installer `ddrt-setup.exe` (published by the release workflow as `ddrt-win-x64-setup.exe`) and a portable folder in `ddrt-dist` next to the repository. `--channel nightly` builds a tester build. |
 | `package-linux` | On Linux: the release tarball in `ddrt-dist/linux`, with `--arch` the Arch package and with `--appimage` the self-updating AppImage. `--channel nightly` builds a tester build. |
 | `parity [--screen X]` | Layout-tree and pixel comparison of a screen against the official captures. |
 | `drift` | Re-captures screens and compares them with the official ones. |
